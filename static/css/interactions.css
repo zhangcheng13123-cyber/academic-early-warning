@@ -1,0 +1,63 @@
+/* ============================================================
+   interactions.css — 指针精细化交互层（v4 增强）
+   叠加在既有企业后台规范之上，不改变布局与配色：
+     · 板块：hover 放大 ≤1.8% + 随指针 3D 倾斜 ≤3.6°
+     · 高光：极淡蓝色径向光跟随指针，不引入阴影堆叠
+     · 数字：板块激活时轻微响应，指针落于数字上放大至 1.13×
+   所有可变状态写入 CSS 变量，由 interactions.js 用 rAF 阻尼插值
+   逐帧更新；不触发布局回流，可与图表重绘、表格滚动并存。
+   ============================================================ */
+
+.tilt-target {
+  /* 由 JS 写入：旋转角、缩放、光斑位置与强度 */
+  --rx: 0deg;
+  --ry: 0deg;
+  --sc: 1;
+  --mx: 50%;
+  --my: 50%;
+  --gl: 0;
+
+  position: relative;
+  /* 仅覆盖 background-image，保留各组件原有的 background-color */
+  background-image: radial-gradient(
+    440px circle at var(--mx) var(--my),
+    rgba(32, 107, 196, calc(.085 * var(--gl))),
+    transparent 68%
+  );
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--sc));
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition: border-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1));
+  will-change: transform;
+}
+
+/* 用边框加深替代阴影抬升：维持"无悬浮小框"的既有规范 */
+.card.tilt-target:hover { border-color: #a9c5e4; }
+.metric.tilt-target:hover { border-color: var(--brand); }
+
+/* ---------- 数字：靠近即放大 ---------- */
+.kpi-num,
+.metric-v,
+.hero-stat b,
+.fact-v {
+  display: inline-block;
+  transform-origin: left bottom;
+  transition: transform .24s var(--ease, cubic-bezier(.4, 0, .2, 1));
+}
+.metric-v,
+.hero-stat b,
+.fact-v { transform-origin: center bottom; }
+
+/* 一级：指针位于板块内，数字作轻微响应 */
+.tilt-target:hover .kpi-num,
+.tilt-target:hover .metric-v,
+.tilt-target:hover .hero-stat b { transform: scale(1.045); }
+
+/* 二级：指针直接落在数字上——选择器权重高于上一条，确保生效 */
+.tilt-target .kpi-num:hover,
+.tilt-target .metric-v:hover,
+.tilt-target .hero-stat b:hover,
+.tilt-target .fact-v:hover { transform: scale(1.15); }
+
+/* 表格内数字保持静止，避免倾斜时影响逐行比对 */
+table.data td.num { transform: none; }

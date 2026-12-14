@@ -1,0 +1,532 @@
+/* ============================================================
+   app.js — 应用逻辑 v2
+   导航栈 / 面包屑返回 / 按钮反馈 / 骨架与空态 / toast / ESC
+   ============================================================ */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+
+  const S = {
+    view: 'dashboard',
+    stack: [],
+    page: 1, kw: '', risk: '', cls: '',
+    sortKey: 'prob', sortDesc: true,
+    metrics: null, classes: [],
+    detailOpen: false,
+  };
+
+  const ICON = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    students: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 3-5.5 6.5-5.5s6.5 2.2 6.5 5.5"/>',
+    model: '<path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/><path d="M2 19h20"/>',
+    logs: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
+  };
+  function icon(name) { return `<svg class="icon icon-sm" viewBox="0 0 24 24">${ICON[name] || ''}</svg>`; }
+
+  /* ---------- 反馈 ---------- */
+  let toastTimer;
+  function toast(msg) {
+    $('#toastMsg').textContent = msg;
+    $('#toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2600);
+  }
+  let loadingN = 0;
+  function loading(on, text) {
+    loadingN = Math.max(0, loadingN + (on ? 1 : -1));
+    $('#loadingText').textContent = text || '正在加载数据…';
+    $('#loading').classList.toggle('open', loadingN > 0);
+  }
+  async function api(path) {
+    // 仅在请求超过 220ms 时才显示遮罩，避免本地快速响应造成的整页闪白
+    let shown = false;
+    const timer = setTimeout(() => { shown = true; loading(true); }, 220);
+    try {
+      const r = await fetch(path, { cache: 'no-store' });
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+      return d;
+    } finally {
+      clearTimeout(timer);
+      if (shown) loading(false);
+    }
+  }
+
+  function countUp(node, target, dec) {
+    const dur = 720, t0 = performance.now();
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      const v = target * e;
+      node.textContent = dec ? v.toFixed(dec) : Math.round(v).toLocaleString();
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  const TITLE = { dashboard: '总览驾驶舱', students: '学生风险名单', model: '模型评估', logs: '系统日志' };
+  const GROUP = { dashboard: '工作台', students: '工作台', model: '分析', logs: '分析' };
+
+  /* ---------- 侧栏：桌面折叠 rail / 窄屏抽屉 ---------- */
+  function drawerOpen() { return $('#sidebar').classList.contains('mobile-open'); }
+  function setDrawer(open) {
+    $('#sidebar').classList.toggle('mobile-open', open);
+    $('#sideScrim').classList.toggle('show', open);
+  }
+  function closeDrawer() { if (drawerOpen()) setDrawer(false); }
+
+  /* ---------- 通知面板 ---------- */
+  const N = { open: false, built: false };
+  function setNotif(open) {
+    const pop = $('#notifPop');
+    if (!pop) return;
+    N.open = open;
+    pop.classList.toggle('open', open);
+    $('#btnNotif').classList.toggle('active', open);
+    if (open) buildNotif();
+  }
+  async function buildNotif() {
+    if (N.built) return;
+    const list = $('#notifList');
+    list.innerHTML = '<div class="notif-empty">正在读取…</div>';
+    try {
+      const [k, lg] = await Promise.all([api('/api/kpi'), api('/api/logs')]);
+      const items = [
+        { tone: 'risk', view: 'students', title: '高风险 ' + k.high_risk + ' 人待跟进',
+          desc: '按挂科概率降序排列，可直接进入名单处理' },
+        { tone: 'warn', view: 'students', title: '中风险 ' + k.medium_risk + ' 人需关注',
+          desc: '建议本周内完成一次学业谈话并记录' },
+        { tone: 'info', view: 'model', title: '模型 ' + k.model_version + ' 已入库',
+          desc: '测试集 R² ' + k.test_r2.toFixed(3) + ' · ROC-AUC ' + k.test_auc.toFixed(3) },
+      ];
+      (lg.data || []).slice(0, 3).forEach(l => items.push({
+        tone: 'gray', view: 'logs',
+        title: l.action + ' · ' + String(l.ts).slice(5, 16).replace('T', ' '),
+        desc: l.detail,
+      }));
+      list.innerHTML = items.map(it =>
+        '<div class="notif-item" data-view="' + it.view + '">' +
+          '<span class="ni-dot ' + it.tone + '"></span>' +
+          '<div class="ni-body"><div class="ni-title">' + it.title + '</div>' +
+          '<div class="ni-desc">' + it.desc + '</div></div>' +
+        '</div>').join('');
+      Array.from(list.querySelectorAll('.notif-item')).forEach(el => {
+        el.onclick = () => { setNotif(false); go(el.dataset.view, TITLE[el.dataset.view]); };
+      });
+      N.built = true;
+    } catch (e) {
+      list.innerHTML = '<div class="notif-empty">通知读取失败，请稍后重试</div>';
+    }
+  }
+
+  /* ---------- 面包屑：站点 / 分组 / 当前页 ---------- */
+  function updateCrumb(view, title) {
+    $('#crumbGroup').textContent = GROUP[view] || '';
+    $('#crumbNow').textContent = title || TITLE[view] || '';
+    const isHome = view === 'dashboard';
+    const home = $('#crumbHome');
+    home.classList.toggle('is-current', isHome);
+    home.setAttribute('aria-disabled', isHome ? 'true' : 'false');
+  }
+
+  /* ---------- 导航（带返回栈） ---------- */
+  function go(view, title, push) {
+    if (push !== false && S.view !== view) S.stack.push(S.view);
+    S.view = view;
+    $$('.view').forEach(v => v.classList.remove('active'));
+    $('#view-' + view).classList.add('active');
+    $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
+    updateCrumb(view, title);
+    closeDrawer();
+    setNotif(false);
+    if (view === 'dashboard') loadDashboard();
+    if (view === 'students') loadStudents();
+    if (view === 'model') loadModel();
+    if (view === 'logs') loadLogs();
+  }
+  function back() {
+    const prev = S.stack.pop();
+    go(prev || 'dashboard', prev === 'students' ? '学生风险名单' :
+       prev === 'model' ? '模型评估' : prev === 'logs' ? '系统日志' : '总览驾驶舱', false);
+  }
+  function skeleton(box, rows) {
+    box.innerHTML = Array.from({ length: rows || 3 }, () =>
+      '<div class="skeleton sk-line" style="width:' + (60 + Math.random() * 35) + '%"></div>').join('');
+  }
+
+  /* ---------- 总览 ---------- */
+  async function loadDashboard() {
+    skeleton($('#chartClass'), 5);
+    try {
+      const [k, cls, risk, trend, sc] = await Promise.all([
+        api('/api/kpi'), api('/api/class-compare'), api('/api/risk-distribution'),
+        api('/api/trend'), api('/api/score-distribution'),
+      ]);
+
+      $('#heroR2').textContent = k.test_r2.toFixed(3);
+      $('#heroAuc').textContent = k.test_auc.toFixed(3);
+      $('#heroVer').textContent = k.model_version;
+      $('#modelVersion').textContent = k.model_version;
+      countUp($('#kpiTotal'), k.total_students);
+      countUp($('#kpiHigh'), k.high_risk);
+      countUp($('#kpiMid'), k.medium_risk);
+      countUp($('#kpiAvg'), k.avg_score, 1);
+      $('#kpiHighPct').textContent = (k.high_risk / k.total_students * 100).toFixed(1) + '% 占比';
+      $('#kpiMidPct').textContent = (k.medium_risk / k.total_students * 100).toFixed(1) + '% 占比';
+      $('#navBadge').textContent = k.high_risk;
+
+      // sparkline：由班级均分驱动的迷你趋势
+      const means = cls.data.map(d => d.avg_score);
+      Charts.spark($('#sparkAvg'), means, Charts.C.cyan);
+      Charts.spark($('#sparkTotal'), cls.data.map(d => d.total), Charts.C.brand);
+      Charts.spark($('#sparkHigh'), cls.data.map(d => d.fail_count), Charts.C.risk);
+      Charts.spark($('#sparkMid'), cls.data.map(d => d.total - d.fail_count), Charts.C.amber);
+
+      Charts.bars($('#chartClass'), {
+        labels: cls.data.map(d => d.class_name.replace(/^20\d\d级/, '').replace('级', '')),
+        series: [
+          { name: '平均分', data: cls.data.map(d => d.avg_score), color: Charts.C.brand },
+          { name: '挂科人数', data: cls.data.map(d => d.fail_count), color: Charts.C.risk },
+        ],
+      });
+
+      Charts.stackBar($('#chartRisk'), risk.data.map(d => ({ name: d.level, value: d.cnt })));
+
+      const wm = {};
+      trend.data.forEach(d => {
+        (wm[d.week] = wm[d.week] || []).push(d);
+      });
+      const weeks = Object.keys(wm).sort((a, b) => a - b).map(w => {
+        const rows = wm[w];
+        return {
+          w: +w,
+          quiz: rows.reduce((s, r) => s + r.avg_quiz, 0) / rows.length,
+          hw: rows.reduce((s, r) => s + r.avg_hw, 0) / rows.length,
+        };
+      });
+      Charts.line($('#chartTrend'), {
+        labels: weeks.map(x => '第' + x.w + '周'),
+        series: [
+          { name: '测验均分', data: weeks.map(x => +x.quiz.toFixed(1)), color: Charts.C.brand },
+          { name: '作业均分', data: weeks.map(x => +x.hw.toFixed(1)), color: Charts.C.amber },
+        ],
+      });
+
+      Charts.histogram($('#chartScore'), {
+        labels: sc.data.map(d => d.bin + '分'),
+        values: sc.data.map(d => d.cnt),
+        pass: 60,
+      });
+
+      // 高风险速览
+      const top = await api('/api/students?page=1&risk=' + encodeURIComponent('高风险'));
+      $('#quickRisk').innerHTML = top.data.length ? (
+        '<div class="table-wrap" style="max-height:none"><table class="data"><thead><tr>' +
+        '<th>学号</th><th>姓名</th><th>班级</th><th class="num">预测分</th><th class="num">挂科概率</th><th class="ctr">等级</th>' +
+        '</tr></thead><tbody>' + top.data.slice(0, 8).map(s => quickRow(s)).join('') + '</tbody></table></div>'
+      ) : emptyBox('暂无高风险学生', '当前筛选条件下没有需要预警的学生。');
+      bindQuick();
+    } catch (e) {
+      errorBox($('#view-dashboard'), e, loadDashboard);
+    }
+  }
+
+  function quickRow(s) {
+    return `<tr data-id="${s.id}">
+      <td class="mono">${s.student_no}</td><td>${s.name}</td><td>${s.class_name}</td>
+      <td class="num">${s.pred_score}</td>
+      <td class="num"><span class="pbar"><i style="width:${Math.round(s.fail_prob*100)}%;background:${Charts.C.risk}"></i></span>${(s.fail_prob*100).toFixed(1)}%</td>
+      <td class="ctr"><span class="badge high">高风险</span></td></tr>`;
+  }
+  function bindQuick() {
+    $$('#quickRisk tr[data-id]').forEach(tr => tr.addEventListener('click', () => openDetail(tr.dataset.id)));
+  }
+  function emptyBox(title, desc) {
+    return `<div class="empty"><svg class="icon" viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M3 7l2-3h14l2 3"/></svg>
+      <h4>${title}</h4><p>${desc}</p></div>`;
+  }
+  function errorBox(view, e, retry) {
+    view.insertAdjacentHTML('afterbegin',
+      `<div class="err-banner" id="errBar"><svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+       <span>数据加载失败：${e.message}</span><button class="btn" id="errRetry">重试</button></div>`);
+    $('#errRetry').onclick = () => { $('#errBar')?.remove(); retry(); };
+  }
+
+  /* ---------- 学生名单 ---------- */
+  async function loadStudents() {
+    skeleton($('#stuBody'), 6);
+    try {
+      const params = new URLSearchParams({ page: S.page, kw: S.kw, risk: S.risk, cls: S.cls });
+      const r = await api('/api/students?' + params);
+      $('#stuCount').textContent = r.total;
+      $('#pageInfo').textContent = `第 ${r.page} / ${r.pages || 1} 页`;
+      $('#pgPrev').disabled = r.page <= 1;
+      $('#pgNext').disabled = r.page >= r.pages;
+
+      if (!r.data.length) {
+        $('#stuBody').innerHTML = `<tr><td colspan="8">${emptyBox('没有匹配的学生', '请调整筛选条件后重试。')}</td></tr>`;
+        $('#pgNums').innerHTML = '';
+        return;
+      }
+      $('#stuBody').innerHTML = r.data.map(s => {
+        const isH = s.risk_level === '高风险', isM = s.risk_level === '中风险';
+        const cls = isH ? 'high' : isM ? 'mid' : 'low';
+        const col = isH ? Charts.C.risk : isM ? Charts.C.warn : Charts.C.ok;
+        return `<tr class="${isH ? 'row-high' : isM ? 'row-mid' : ''}" data-id="${s.id}">
+          <td class="mono">${s.student_no}</td><td>${s.name}</td><td>${s.class_name}</td>
+          <td class="num">${s.final_score}</td><td class="num">${s.pred_score}</td>
+          <td class="num"><span class="pbar"><i style="width:${Math.round(s.fail_prob*100)}%;background:${col}"></i></span>${(s.fail_prob*100).toFixed(1)}%</td>
+          <td class="ctr"><span class="badge ${cls}">${s.risk_level}</span></td>
+          <td class="ctr">${icon('students')}</td></tr>`;
+      }).join('');
+      $$('#stuBody tr[data-id]').forEach(tr => tr.addEventListener('click', () => openDetail(tr.dataset.id)));
+      renderPager(r.pages, r.page);
+    } catch (e) { errorBox($('#view-students'), e, loadStudents); }
+  }
+
+  function renderPager(pages, cur) {
+    const list = [];
+    for (let p = 1; p <= (pages || 0); p++) {
+      if (p === 1 || p === pages || Math.abs(p - cur) <= 1) list.push(p);
+      else if (list[list.length - 1] !== '…') list.push('…');
+    }
+    $('#pgNums').innerHTML = list.map(p => p === '…'
+      ? '<span class="muted">…</span>'
+      : `<button class="pg ${p === cur ? 'cur' : ''}" data-p="${p}">${p}</button>`).join('');
+    $$('#pgNums button').forEach(b => b.onclick = () => { S.page = +b.dataset.p; loadStudents(); });
+  }
+
+  /* ---------- 详情 ---------- */
+  async function openDetail(id) {
+    try {
+      const d = await api('/api/student-detail?id=' + id), s = d.student;
+      const p = s.fail_prob || 0, cls = p >= .65 ? 'high' : p >= .35 ? 'mid' : 'low';
+      $('#dName').textContent = s.name;
+      $('#dNo').textContent = s.student_no;
+      $('#dBadge').innerHTML = `<span class="badge ${cls}">${s.risk_level || '—'}</span>`;
+      const items = [
+        ['班级', s.class_name], ['性别', s.gender], ['真实期末分', s.final_score],
+        ['模型预测分', s.pred_score != null ? s.pred_score.toFixed(1) : '—'],
+        ['挂科概率', (p * 100).toFixed(1) + '%'], ['前序课成绩', s.prev_score],
+        ['模型版本', s.model_version || '—'], ['数据量', d.weeks.length + ' 周'],
+      ];
+      $('#dFacts').innerHTML = items.map(x => `<div><div class="fact-k">${x[0]}</div><div class="fact-v">${x[1]}</div></div>`).join('');
+
+      Charts.line($('#dTrend'), {
+        labels: d.weeks.map(w => '第' + w.week + '周'),
+        series: [
+          { name: '作业均分', data: d.weeks.map(w => w.homework_avg), color: Charts.C.brand },
+          { name: '测验均分', data: d.weeks.map(w => w.quiz_avg), color: Charts.C.amber },
+          { name: '出勤率(%)', data: d.weeks.map(w => w.attendance != null ? +(w.attendance*100).toFixed(0) : null), color: Charts.C.ok },
+        ],
+      });
+      Charts.radar($('#dRadar'), [
+        d.weeks.reduce((a,w)=>a+(w.homework_rate||0),0)/d.weeks.length*100,
+        d.weeks.reduce((a,w)=>a+(w.homework_avg||0),0)/d.weeks.length,
+        d.weeks.reduce((a,w)=>a+(w.quiz_avg||0),0)/d.weeks.length,
+        d.weeks.reduce((a,w)=>a+(w.attendance||0),0)/d.weeks.length*100,
+        Math.min(100, d.weeks.reduce((a,w)=>a+(w.study_hours||0),0)/d.weeks.length*10),
+        s.prev_score,
+      ], ['作业完成','作业均分','测验均分','出勤率','学习时长','前序课']);
+      $('#dReasons').innerHTML = d.top_features.map((f, i) =>
+        `<div class="reason"><span class="n">${i+1}</span><strong>${f.name}</strong>
+         <span class="muted">全局重要性 ${f.value.toFixed(3)}，对预测贡献居前</span></div>`).join('');
+
+      S.detailOpen = true;
+      $('#detailMask').classList.add('open');
+    } catch (e) { toast('详情加载失败：' + e.message); }
+  }
+  function closeDetail() { S.detailOpen = false; $('#detailMask').classList.remove('open'); }
+
+  /* ---------- 模型评估 ---------- */
+  async function loadModel() {
+    try {
+      if (!S.metrics) S.metrics = await api('/api/metrics');
+      const m = S.metrics;
+      const br = m.regression[m.best_regression], bc = m.classification[m.best_classification];
+      $('#modelMeta').textContent = `${m.version} · 训练于 ${m.trained_at.replace('T',' ')} · 样本 ${m.n_samples}（训练 ${m.n_train} / 测试 ${m.n_test}）`;
+      $('#regMetrics').innerHTML = ['MAE','RMSE','R2'].map(k =>
+        `<div class="metric"><div class="metric-k">${k}</div><div class="metric-v">${br[k]}</div><div class="metric-s">${m.best_regression}</div></div>`).join('');
+      $('#clfMetrics').innerHTML = ['Accuracy','Precision','Recall','F1','ROC_AUC'].map(k =>
+        `<div class="metric"><div class="metric-k">${k}</div><div class="metric-v">${bc[k]}</div><div class="metric-s">${m.best_classification}</div></div>`).join('');
+      $('#cvInfo').textContent = `5 折交叉验证 R² 均值 ${m.cv_r2.mean} ± ${m.cv_r2.std}`;
+      const rows = [];
+      Object.keys(m.regression).forEach(k => rows.push([k, '回归', `MAE ${m.regression[k].MAE} · R² ${m.regression[k].R2}`]));
+      Object.keys(m.classification).forEach(k => rows.push([k, '分类', `F1 ${m.classification[k].F1} · AUC ${m.classification[k].ROC_AUC}`]));
+      $('#cmpTable').innerHTML = '<thead><tr><th>模型</th><th>任务</th><th>核心指标</th></tr></thead><tbody>' +
+        rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td class="mono">${r[2]}</td></tr>`).join('') + '</tbody>';
+
+      Charts.roc($('#chartRoc'), m.roc_curve, bc.ROC_AUC);
+      Charts.hbar($('#chartImp'), m.feature_importance.slice().sort((a,b)=>b.value-a.value));
+      Charts.heatmap($('#chartCm'), m.confusion_matrix);
+      Charts.scatter($('#chartScatter'), { points: m.test_scatter });
+    } catch (e) { errorBox($('#view-model'), e, loadModel); }
+  }
+
+  /* ---------- 日志 ---------- */
+  async function loadLogs() {
+    try {
+      const d = await api('/api/logs');
+      $('#logList').innerHTML = d.data.map(l =>
+        `<li><time>${l.ts}</time><span class="act">${l.action}</span><span>${l.detail || ''}</span></li>`).join('');
+    } catch (e) { errorBox($('#view-logs'), e, loadLogs); }
+  }
+
+  /* ---------- 按钮反馈 ---------- */
+  function busy(btn, on, text) {
+    if (on) {
+      btn.dataset.orig = btn.innerHTML;
+      btn.classList.add('is-loading'); btn.disabled = true;
+      btn.innerHTML = '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/></svg> ' + text;
+    } else {
+      btn.classList.remove('is-loading'); btn.disabled = false;
+      if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig;
+    }
+  }
+  function done(btn, text) {
+    btn.classList.add('is-done'); btn.textContent = text;
+    setTimeout(() => { btn.classList.remove('is-done'); if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig; }, 1800);
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind() {
+    $$('.nav-item').forEach(n => n.onclick = () => go(n.dataset.view, n.dataset.title));
+    $$('[data-go]').forEach(n => n.onclick = () => go(n.dataset.go,
+      n.dataset.go === 'dashboard' ? '总览驾驶舱' : n.dataset.go === 'students' ? '学生风险名单' : '模型评估'));
+    $('#btnToggle').onclick = () => {
+      if (innerWidth <= 900) setDrawer(!drawerOpen());
+      else $('#sidebar').classList.toggle('collapsed');
+    };
+    $('#sideClose').onclick = () => setDrawer(false);
+    $('#sideScrim').onclick = () => setDrawer(false);
+
+    $('#crumbHome').onclick = () => {
+      if (S.view === 'dashboard') { toast('已在总览驾驶舱'); return; }
+      go('dashboard', TITLE.dashboard);
+    };
+
+    $('#btnNotif').onclick = e => { e.stopPropagation(); setNotif(!N.open); };
+    $('#notifRead').onclick = e => {
+      e.stopPropagation();
+      const pip = $('#notifPip');
+      if (pip) pip.style.display = 'none';
+      toast('通知已全部标为已读');
+    };
+    document.addEventListener('click', e => {
+      if (N.open && !e.target.closest('#notif')) setNotif(false);
+    });
+
+    $('#btnFilter').onclick = () => {
+      S.kw = $('#fKw').value.trim(); S.risk = $('#fRisk').value; S.cls = $('#fClass').value;
+      S.page = 1; loadStudents(); toast('筛选条件已应用');
+    };
+    $('#btnClear').onclick = () => {
+      $('#fKw').value = ''; $('#fRisk').value = ''; $('#fClass').value = '';
+      S.kw = S.risk = S.cls = ''; S.page = 1; loadStudents(); toast('筛选已清除');
+    };
+    $('#fKw').onkeydown = e => { if (e.key === 'Enter') $('#btnFilter').click(); };
+    $('#pgPrev').onclick = () => { if (S.page > 1) { S.page--; loadStudents(); } };
+    $('#pgNext').onclick = () => { S.page++; loadStudents(); };
+
+    $('#dClose').onclick = closeDetail;
+    $('#dBack').onclick = closeDetail;
+    $('#detailMask').onclick = e => { if (e.target.id === 'detailMask') closeDetail(); };
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (S.detailOpen) closeDetail();
+        else if (N.open) setNotif(false);
+        else if (drawerOpen()) setDrawer(false);
+        else if (S.view !== 'dashboard') back();
+      }
+    });
+    // 尺寸变化时重绘图表：viewBox 依赖容器像素，需按新宽度重建以保证字号与占满
+    let rzTimer = null, lastW = innerWidth;
+    addEventListener('resize', () => {
+      if (innerWidth > 900) closeDrawer();
+      if (Math.abs(innerWidth - lastW) < 2) return;
+      lastW = innerWidth;
+      clearTimeout(rzTimer);
+      rzTimer = setTimeout(() => {
+        if (S.detailOpen) return; // 弹窗打开时不动背景
+        if (S.view === 'dashboard') loadDashboard();
+        else if (S.view === 'model') loadModel();
+        else if (S.view === 'students') loadStudents();
+      }, 220);
+    });
+
+    $('#btnRetrain').onclick = async () => {
+      const btn = $('#btnRetrain');
+      if (!confirm('重新训练将覆盖现有模型与预测结果，确认继续？')) return;
+      busy(btn, true, '训练中…');
+      try {
+        const r = await api('/api/retrain');
+        S.metrics = null; done(btn, '训练完成');
+        toast(`模型 ${r.version} 训练完成，R² = ${r.r2}`);
+        go('dashboard', '总览驾驶舱', false);
+      } catch (e) { toast('训练失败：' + e.message); busy(btn, false); }
+    };
+
+    $('#btnExport').onclick = async () => {
+      const btn = $('#btnExport'); busy(btn, true, '导出中…');
+      try {
+        const r = await api('/api/export');
+        done(btn, '已导出'); toast(`已导出 ${r.count} 条记录`);
+      } catch (e) { toast('导出失败：' + e.message); busy(btn, false); }
+    };
+
+    $('#topSearch').onkeydown = e => {
+      if (e.key !== 'Enter') return;
+      S.kw = $('#topSearch').value.trim();
+      $('#fKw').value = S.kw;
+      S.risk = ''; S.cls = ''; S.page = 1;
+      $('#fRisk').value = ''; $('#fClass').value = '';
+      go('students', '学生风险名单');
+      toast(S.kw ? '已搜索：' + S.kw : '已显示全部学生');
+    };
+
+    $$('th[data-sort]').forEach(th => th.onclick = () => {
+      const k = th.dataset.sort;
+      S.sortDesc = S.sortKey === k ? !S.sortDesc : true; S.sortKey = k;
+      $$('th[data-sort]').forEach(h => h.classList.remove('sorted'));
+      th.classList.add('sorted');
+      th.querySelector('.sort').textContent = S.sortDesc ? '↓' : '↑';
+      toast('当前页已按' + (k === 'prob' ? '挂科概率' : k === 'pred' ? '预测分' : '真实分') + '排序');
+    });
+  }
+
+  /* ---------- 深链接：?view=students&id=5 直接进入指定视图 ---------- */
+  function parseDeepLink() {
+    const q = new URLSearchParams(location.search);
+    const v = q.get('view') || '';
+    const id = q.get('id');
+    const view = id ? 'students'
+      : (['dashboard', 'students', 'model', 'logs'].indexOf(v) >= 0 ? v : 'dashboard');
+    return { view: view, id: id, risk: q.get('risk') || '' };
+  }
+
+  async function init() {
+    bind();
+    // 初始化排序指示器，与 S.sortKey 保持一致
+    const initSort = document.querySelector(`th[data-sort="${S.sortKey}"]`);
+    if (initSort) {
+      initSort.classList.add('sorted');
+      initSort.querySelector('.sort').textContent = S.sortDesc ? '↓' : '↑';
+    }
+    try {
+      S.classes = (await api('/api/classes')).data;
+      $('#fClass').innerHTML = '<option value="">全部班级</option>' + S.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+    } catch (e) { /* 静默 */ }
+
+    const link = parseDeepLink();
+    if (link.risk) {
+      S.risk = link.risk;
+      const sel = $('#fRisk');
+      if (sel) sel.value = link.risk;
+    }
+    go(link.view, TITLE[link.view], false);
+    if (link.id) {
+      await new Promise(r => setTimeout(r, 600));
+      openDetail(Number(link.id));
+    }
+  }
+  document.addEventListener('DOMContentLoaded', init);
+})();

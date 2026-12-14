@@ -1,0 +1,143 @@
+/* ============================================================
+   base.css — 设计系统 v3：企业后台规范
+   对标 Tabler 1.x / AdminLTE 4 的默认值：
+     body 14px / 400 · 圆角 4px · 1px 细边框 · 无阴影堆叠
+     system-ui 字体栈 · 无大写装饰 · 无胶囊标签 · 无悬浮抬升
+   刻意规避：紫渐变 / 玻璃拟态 / emoji / 大字距英文 / 卡片浮起
+   ============================================================ */
+
+:root {
+  /* ---- 主色：沉稳的企业蓝 ---- */
+  --brand: #206bc4;
+  --brand-deep: #1a589f;
+  --brand-soft: #e8f1fb;
+
+  /* ---- 辅色：数据区分 ---- */
+  --accent-1: #4299e1;
+  --accent-2: #b8791a;
+  --accent-3: #78859a;
+
+  /* ---- 语义色：仅用于状态，不作装饰 ---- */
+  --ok: #2fb344;
+  --warn: #e5a100;
+  --risk: #d63939;
+  --ok-bg: #edf9f0;
+  --warn-bg: #fff8e6;
+  --risk-bg: #fdf0f0;
+
+  /* ---- 浅色工作区 ---- */
+  --surface: #ffffff;
+  --surface-alt: #f8f9fb;
+  --canvas: #f5f7fa;
+  --line: #dce0e6;
+  --line-strong: #c4cbd6;
+  --ink: #182230;
+  --ink-2: #4b5565;
+  --ink-3: #78859a;
+
+  /* ---- 深色概览通栏（页面的一部分，非悬浮卡） ---- */
+  --deep-0: #16213a;
+  --deep-1: #1d2b47;
+  --deep-card: transparent;
+  --deep-line: #33415a;
+  --deep-ink: #f2f6fc;
+  --deep-ink-2: #c3d0e2;
+  --deep-ink-3: #94a5bf;
+
+  /* ---- 侧栏 ---- */
+  --side: #1d273b;
+  --side-hover: #27344b;
+  --side-ink: #b8c4d6;
+  --side-active: #206bc4;
+
+  /* ---- 尺度：Tabler/AdminLTE 默认值 ---- */
+  --sidebar-w: 250px;
+  --sidebar-collapsed: 68px;
+  --topbar-h: 52px;
+  --radius: 4px;
+  --radius-in: 3px;
+  --gap: 14px;
+  --pad: 16px;
+
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --enter: .28s;
+
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; min-height: 100%; }
+
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 { margin: 0; font-weight: 600; color: var(--ink); }
+a { color: var(--brand); text-decoration: none; cursor: pointer; }
+a:hover { color: var(--brand-deep); }
+button, input, select { font-family: inherit; font-size: inherit; }
+
+/* 数字统一等宽对齐 */
+.num, .kpi-num, .score-cell, td.num, .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+/* 图标：线性 24 网格，不填充 */
+.icon {
+  width: 17px; height: 17px;
+  stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+  fill: none; flex: none;
+}
+.icon-sm { width: 14px; height: 14px; }
+
+.muted { color: var(--ink-3); }
+.d-none { display: none !important; }
+.pointer { cursor: pointer; }
+
+/* ---------- 克制的入场动画：仅透明度 + 6px 位移 ---------- */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes drawLine {
+  from { stroke-dashoffset: var(--len); }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes growBar {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+@keyframes growX {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.enter-1 { animation: fadeUp var(--enter) var(--ease) both; animation-delay: .02s; }
+.enter-2 { animation: fadeUp var(--enter) var(--ease) both; animation-delay: .05s; }
+.enter-3 { animation: fadeUp var(--enter) var(--ease) both; animation-delay: .08s; }
+.enter-4 { animation: fadeUp var(--enter) var(--ease) both; animation-delay: .11s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

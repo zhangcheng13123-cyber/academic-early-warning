@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学业预警与动态评价平台</title>
+<link rel="stylesheet" href="static/css/base.css?v=20">
+<link rel="stylesheet" href="static/css/layout.css?v=20">
+<link rel="stylesheet" href="static/css/dashboard.css?v=29">
+<link rel="stylesheet" href="static/css/interactions.css?v=20">
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- 侧栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand">
+      <div class="side-mark">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-6 4 3 5-8"/></svg>
+      </div>
+      <div>
+        <div class="side-title">学业预警平台</div>
+        <div class="side-sub">教学运行中心</div>
+      </div>
+      <button class="side-close" id="sideClose" title="收起侧栏">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+    </div>
+
+    <nav class="side-nav">
+      <div class="nav-section">工作台</div>
+      <div class="nav-item active" data-view="dashboard" data-title="总览驾驶舱">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span class="nav-label">总览驾驶舱</span>
+      </div>
+      <div class="nav-item" data-view="students" data-title="学生风险名单">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 3-5.5 6.5-5.5s6.5 2.2 6.5 5.5"/><path d="M17 8h4M19 6v4"/></svg>
+        <span class="nav-label">学生风险名单</span>
+        <span class="nav-badge" id="navBadge">—</span>
+      </div>
+
+      <div class="nav-section">分析</div>
+      <div class="nav-item" data-view="model" data-title="模型评估">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/><path d="M2 19h20"/></svg>
+        <span class="nav-label">模型评估</span>
+      </div>
+      <div class="nav-item" data-view="logs" data-title="系统日志">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h4M9 12h7M9 16h7"/></svg>
+        <span class="nav-label">系统日志</span>
+      </div>
+    </nav>
+
+    <div class="side-foot">
+      Python 程序设计 · 期末大作业<br>
+      数据规模 <span class="mono">360 人 / 2880 条</span>
+    </div>
+  </aside>
+
+  <!-- 窄屏抽屉遮罩：点击空白处收起侧栏 -->
+  <div class="side-scrim" id="sideScrim"></div>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button class="icon-btn" id="btnToggle" title="折叠侧栏">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="crumb">
+        <a class="home" id="crumbHome" title="返回总览驾驶舱">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+          <span class="crumb-home-label">学业预警平台</span>
+        </a>
+        <span class="sep">/</span>
+        <span class="crumb-group" id="crumbGroup">工作台</span>
+        <span class="sep crumb-sep-2">/</span>
+        <strong id="crumbNow">总览驾驶舱</strong>
+      </div>
+      <div class="top-spacer"></div>
+
+      <div class="top-search">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+        <input id="topSearch" placeholder="搜索学号 / 姓名…">
+        <span class="key">Enter</span>
+      </div>
+
+      <span class="live"><span class="dot"></span>运行中</span>
+      <span class="top-version" id="modelVersion">v1.0</span>
+
+      <div class="notif" id="notif">
+        <button class="top-tool" id="btnNotif" title="通知">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span class="pip" id="notifPip"></span>
+        </button>
+        <div class="notif-pop" id="notifPop">
+          <div class="notif-head">
+            <b>通知</b>
+            <button class="notif-read" id="notifRead">全部标为已读</button>
+          </div>
+          <div class="notif-list" id="notifList"></div>
+          <div class="notif-foot">数据随批量推理与模型训练实时更新</div>
+        </div>
+      </div>
+
+      <button class="btn" id="btnExport" title="导出名单">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
+        <span class="btn-label">导出名单</span>
+      </button>
+      <button class="btn btn-primary" id="btnRetrain" title="重新训练">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M5.5 9A7 7 0 0 1 18.5 7M18.5 15A7 7 0 0 1 5.5 17"/></svg>
+        <span class="btn-label">重新训练</span>
+      </button>
+
+      <div class="top-user">
+        <div class="avatar">教</div>
+        <div class="user-meta"><b>教学管理员</b><span>教务运行的分析视图</span></div>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ========== 总览 ========== -->
+      <section class="view active" id="view-dashboard">
+        <!-- 深色概览通栏 -->
+        <div class="hero enter-1">
+          <div class="hero-head">
+            <div>
+              <h2 class="hero-title">全校学业风险概览</h2>
+              <div class="hero-desc">基于 8 周过程性数据 · 回归 + 分类双模型评估</div>
+            </div>
+            <div class="hero-stats">
+              <div class="hero-stat">测试集 R² <b id="heroR2">—</b></div>
+              <div class="hero-stat">ROC-AUC <b id="heroAuc">—</b></div>
+              <div class="hero-stat">模型版本 <b id="heroVer">—</b></div>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi" style="animation-delay:.04s">
+              <div class="kpi-label">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 3-5.5 6.5-5.5s6.5 2.2 6.5 5.5"/></svg>
+                在读学生
+              </div>
+              <div class="kpi-row">
+                <div><div class="kpi-num"><span id="kpiTotal">0</span><span class="kpi-unit">人</span></div>
+                <div class="kpi-delta">6 个班级 · 3 个专业</div></div>
+                <div class="kpi-spark" id="sparkTotal"></div>
+              </div>
+            </div>
+
+            <div class="kpi" style="animation-delay:.10s">
+              <div class="kpi-label">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>
+                高风险
+              </div>
+              <div class="kpi-row">
+                <div><div class="kpi-num" style="color:var(--risk)"><span id="kpiHigh">0</span><span class="kpi-unit">人</span></div>
+                <div class="kpi-delta bad" id="kpiHighPct">— 占比</div></div>
+                <div class="kpi-spark" id="sparkHigh"></div>
+              </div>
+            </div>
+
+            <div class="kpi" style="animation-delay:.16s">
+              <div class="kpi-label">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                中风险
+              </div>
+              <div class="kpi-row">
+                <div><div class="kpi-num" style="color:var(--accent-2)"><span id="kpiMid">0</span><span class="kpi-unit">人</span></div>
+                <div class="kpi-delta" id="kpiMidPct">— 占比</div></div>
+                <div class="kpi-spark" id="sparkMid"></div>
+              </div>
+            </div>
+
+            <div class="kpi" style="animation-delay:.22s">
+              <div class="kpi-label">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-5 4 3 5-8"/></svg>
+                平均期末分
+              </div>
+              <div class="kpi-row">
+                <div><div class="kpi-num" id="kpiAvg">0</div>
+                <div class="kpi-delta">预警线 60 分</div></div>
+                <div class="kpi-spark" id="sparkAvg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主图表区：不规则栅格 -->
+        <div class="grid12 enter-2">
+          <div class="card span-6">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-6 4 3 5-8"/></svg>
+                班级学业对比
+              </div>
+              <span class="card-tag">平均分 / 挂科人数</span>
+            </div>
+            <div class="card-body">
+              <div class="chart" id="chartClass"></div>
+              <div class="chart-hint">左侧纵轴为分数（0–100），挂科人数按同一轴缩放显示</div>
+            </div>
+          </div>
+
+          <div class="card span-6">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/></svg>
+                风险等级分布
+              </div>
+              <span class="card-tag">按挂科概率</span>
+            </div>
+            <div class="card-body"><div class="chart" id="chartRisk"></div></div>
+          </div>
+        </div>
+
+        <div class="grid12 enter-3">
+          <div class="card span-6">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 4-7 5 5"/></svg>
+                八周成绩趋势
+              </div>
+              <span class="card-tag">按教学周</span>
+            </div>
+            <div class="card-body"><div class="chart" id="chartTrend"></div></div>
+          </div>
+          <div class="card span-6">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="4" height="16"/><rect x="10" y="9" width="4" height="11"/><rect x="17" y="6" width="4" height="14"/></svg>
+                期末成绩分布
+              </div>
+              <span class="card-tag">10 分一段</span>
+            </div>
+            <div class="card-body"><div class="chart" id="chartScore"></div></div>
+          </div>
+        </div>
+
+        <div class="grid12 enter-4">
+          <div class="card span-12">
+            <div class="card-head">
+              <div class="card-title">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>
+                高风险学生速览
+              </div>
+              <span class="card-tag" data-go="students" style="cursor:pointer">查看全部 →</span>
+            </div>
+            <div id="quickRisk"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 学生名单 ========== -->
+      <section class="view" id="view-students">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">学生风险名单</h1>
+            <p class="page-desc">按挂科概率降序 · 点击任意行查看学生画像</p>
+          </div>
+          <div class="page-meta">
+            <div>数据口径 <b>模型预测结果</b></div>
+            <div>更新方式 <b>批量推理入库</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <input class="input input-sm" id="fKw" placeholder="姓名或学号…">
+            <select class="select" id="fRisk">
+              <option value="">全部风险等级</option>
+              <option value="高风险">高风险</option>
+              <option value="中风险">中风险</option>
+              <option value="低风险">低风险</option>
+            </select>
+            <select class="select" id="fClass"><option value="">全部班级</option></select>
+            <button class="btn btn-primary" id="btnFilter">筛选</button>
+            <button class="btn" id="btnClear">清除</button>
+            <span class="count-tag">共 <b id="stuCount">0</b> 条</span>
+          </div>
+
+          <div class="table-wrap" id="stuTableWrap" style="max-height:none">
+            <table class="data">
+              <thead><tr>
+                <th>学号</th><th>姓名</th><th>班级</th>
+                <th data-sort="final" class="num">真实分<span class="sort">↕</span></th>
+                <th data-sort="pred" class="num">预测分<span class="sort">↕</span></th>
+                <th data-sort="prob" class="num">挂科概率<span class="sort">↕</span></th>
+                <th class="ctr">风险等级</th><th class="ctr">画像</th>
+              </tr></thead>
+              <tbody id="stuBody"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="pageInfo">第 1 / 1 页</span>
+            <div class="pager-btns">
+              <button class="pg" id="pgPrev">‹</button>
+              <span id="pgNums" style="display:flex;gap:4px"></span>
+              <button class="pg" id="pgNext">›</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 模型评估 ========== -->
+      <section class="view" id="view-model">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">模型评估</h1>
+            <p class="page-desc">双模型对比 · 交叉验证 · ROC · 混淆矩阵 · 特征重要性</p>
+          </div>
+          <div class="page-meta">
+            <div>划分方式 <b>分层抽样</b></div>
+            <div>随机种子 <b>固定</b></div>
+          </div>
+        </div>
+        <div class="notice-line" id="modelMeta">—</div>
+
+        <div class="grid12">
+          <div class="card span-6">
+            <div class="card-head"><div class="card-title">回归 · 期末成绩预测</div></div>
+            <div class="card-body"><div class="metrics" id="regMetrics"></div></div>
+          </div>
+          <div class="card span-6">
+            <div class="card-head"><div class="card-title">分类 · 挂科概率预测</div></div>
+            <div class="card-body"><div class="metrics" id="clfMetrics"></div></div>
+          </div>
+        </div>
+
+        <div class="grid12">
+          <div class="card span-4"><div class="card-head"><div class="card-title">ROC 曲线</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">特征重要性</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">混淆矩阵</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
+        </div>
+
+        <div class="grid12">
+          <div class="card span-6"><div class="card-head"><div class="card-title">预测值 vs 真实值</div></div><div class="card-body"><div class="chart" id="chartScatter"></div></div></div>
+          <div class="card span-6">
+            <div class="card-head"><div class="card-title">四模型横向对比</div></div>
+            <div class="table-wrap"><table class="data" id="cmpTable"></table></div>
+            <div class="card-body" style="font-size:11px;color:var(--ink-2)" id="cvInfo"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 日志 ========== -->
+      <section class="view" id="view-logs">
+        <div class="page-head">
+          <div><h1 class="page-title">系统日志</h1><p class="page-desc">数据生成 · 模型训练 · 预测入库</p></div>
+        </div>
+        <div class="card"><div class="card-head"><div class="card-title">最近 20 条操作</div></div><div class="card-body"><ul class="logs" id="logList"></ul></div></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- 学生详情 -->
+<div class="modal-mask" id="detailMask">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <span id="dName">—</span>
+        <span class="mono muted" style="font-size:11px" id="dNo">—</span>
+        <span id="dBadge"></span>
+      </div>
+      <button class="icon-btn" id="dClose" title="关闭 (Esc)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="facts" id="dFacts"></div>
+      <div class="grid12" style="margin-bottom:14px">
+        <div class="card span-12"><div class="card-head"><div class="card-title">八周过程性趋势</div></div><div class="card-body"><div class="chart" id="dTrend"></div></div></div>
+      </div>
+      <div class="grid12">
+        <div class="card span-6"><div class="card-head"><div class="card-title">学习能力画像</div></div><div class="card-body"><div class="chart" id="dRadar"></div></div></div>
+        <div class="card span-6"><div class="card-head"><div class="card-title">预警归因 · 关键特征</div></div><div class="card-body" id="dReasons"></div></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn" id="dBack">返回名单</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="loading" id="loading"><div class="ring"></div><span id="loadingText">正在加载数据…</span></div>
+<div class="toast" id="toast"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span id="toastMsg"></span></div>
+
+<script src="static/js/static-data.js"></script>
+<script src="static/js/static-mode.js"></script>
+<script src="static/js/charts.js?v=30"></script>
+<script src="static/js/api.js?v=20"></script>
+<script src="static/js/app.js?v=26"></script>
+<script src="static/js/interactions.js?v=24"></script>
+</body>
+</html>
