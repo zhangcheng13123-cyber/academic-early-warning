@@ -465,6 +465,10 @@
       if (S.view === 'dashboard') { toast('已在总览驾驶舱'); return; }
       go('dashboard', TITLE.dashboard);
     };
+    $('#sideHome').onclick = () => {
+      if (S.view === 'dashboard') { toast('已在总览驾驶舱'); return; }
+      go('dashboard', TITLE.dashboard);
+    };
 
     $('#btnNotif').onclick = e => { e.stopPropagation(); setNotif(!N.open); };
     $('#notifRead').onclick = e => {

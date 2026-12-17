@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
-<link rel="stylesheet" href="static/css/layout.css?v=20">
+<link rel="stylesheet" href="static/css/layout.css?v=21">
 <link rel="stylesheet" href="static/css/dashboard.css?v=30">
 <link rel="stylesheet" href="static/css/interactions.css?v=22">
 </head>
@@ -15,13 +15,15 @@
   <!-- 侧栏 -->
   <aside class="sidebar" id="sidebar">
     <div class="side-brand">
-      <div class="side-mark">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-6 4 3 5-8"/></svg>
-      </div>
-      <div>
-        <div class="side-title">学业预警平台</div>
-        <div class="side-sub">教学运行中心</div>
-      </div>
+      <button class="side-home" id="sideHome" type="button" title="返回总览驾驶舱" aria-label="返回总览驾驶舱">
+        <span class="side-mark">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-6 4 3 5-8"/></svg>
+        </span>
+        <span class="side-text">
+          <span class="side-title">学业预警平台</span>
+          <span class="side-sub">教学运行中心</span>
+        </span>
+      </button>
       <button class="side-close" id="sideClose" title="收起侧栏">
         <svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
@@ -389,7 +391,7 @@
 <script src="static/js/static-mode.js"></script>
 <script src="static/js/charts.js?v=31"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=29"></script>
+<script src="static/js/app.js?v=30"></script>
 <script src="static/js/interactions.js?v=26"></script>
 </body>
 </html>

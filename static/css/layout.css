@@ -32,6 +32,25 @@
   border-radius: var(--radius-in);
   transition: transform .26s var(--ease);
 }
+/* 品牌区整体作为返回首页入口 */
+.side-home {
+  display: flex; align-items: center; gap: 9px;
+  flex: 1; min-width: 0;
+  padding: 4px 6px; margin: -4px -6px;
+  background: transparent; border: 0;
+  border-radius: var(--radius-in);
+  color: inherit; font: inherit; text-align: left;
+  cursor: pointer;
+  transition: background .16s var(--ease);
+}
+.side-home:hover { background: var(--side-hover); }
+.side-home:hover .side-mark { transform: scale(1.06); }
+.side-home:hover .side-title { color: #fff; }
+.side-home:active .side-mark { transform: scale(.96); }
+.side-home:focus-visible { outline: 2px solid rgba(255,255,255,.55); outline-offset: 1px; }
+.side-home .icon { width: 17px; height: 17px; }
+.side-text { display: flex; flex-direction: column; min-width: 0; }
+.side-title, .side-sub { display: block; }
 .side-mark .icon { width: 17px; height: 17px; }
 /* 文字类元素统一用 opacity + translateX 过渡，展开时错峰淡入 */
 .side-title, .side-sub, .nav-label, .nav-section, .nav-badge, .side-foot {
