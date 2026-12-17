@@ -305,7 +305,7 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">模型评估</h1>
-            <p class="page-desc">双模型对比 · 交叉验证 · ROC · 混淆矩阵 · 特征重要性</p>
+            <p class="page-desc">两种模型对比 · 重复检验 · 风险区分 · 判断对照 · 关键因素</p>
           </div>
           <div class="page-meta">
             <div>划分方式 <b>分层抽样</b></div>
@@ -316,25 +316,25 @@
 
         <div class="grid12">
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">回归 · 期末成绩预测</div></div>
+            <div class="card-head"><div class="card-title">期末成绩预测 · 线性模型最优</div></div>
             <div class="card-body"><div class="metrics" id="regMetrics"></div></div>
           </div>
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">分类 · 挂科概率预测</div></div>
+            <div class="card-head"><div class="card-title">挂科概率预测 · 逻辑模型最优</div></div>
             <div class="card-body"><div class="metrics" id="clfMetrics"></div></div>
           </div>
         </div>
 
         <div class="grid12">
-          <div class="card span-4"><div class="card-head"><div class="card-title">ROC 曲线</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">特征重要性</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">混淆矩阵</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">风险区分效果</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">哪些信息最影响预警</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">判断结果对照</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
         </div>
 
         <div class="grid12">
-          <div class="card span-6"><div class="card-head"><div class="card-title">预测值 vs 真实值</div></div><div class="card-body"><div class="chart" id="chartScatter"></div></div></div>
+          <div class="card span-6"><div class="card-head"><div class="card-title">预测分与实际分对照</div></div><div class="card-body"><div class="chart" id="chartScatter"></div></div></div>
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">四模型横向对比</div></div>
+            <div class="card-head"><div class="card-title">模型对比</div></div>
             <div class="table-wrap"><table class="data" id="cmpTable"></table></div>
             <div class="card-body" style="font-size:11px;color:var(--ink-2)" id="cvInfo"></div>
           </div>

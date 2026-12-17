@@ -351,15 +351,29 @@
       if (!S.metrics) S.metrics = await api('/api/metrics');
       const m = S.metrics;
       const br = m.regression[m.best_regression], bc = m.classification[m.best_classification];
+      const pct = v => (v * 100).toFixed(1) + '%';
       $('#modelMeta').textContent = `${m.version} · 训练于 ${m.trained_at.replace('T',' ')} · 样本 ${m.n_samples}（训练 ${m.n_train} / 测试 ${m.n_test}）`;
-      $('#regMetrics').innerHTML = ['MAE','RMSE','R2'].map(k =>
-        `<div class="metric"><div class="metric-k">${k}</div><div class="metric-v">${br[k]}</div><div class="metric-s">${m.best_regression}</div></div>`).join('');
-      $('#clfMetrics').innerHTML = ['Accuracy','Precision','Recall','F1','ROC_AUC'].map(k =>
-        `<div class="metric"><div class="metric-k">${k}</div><div class="metric-v">${bc[k]}</div><div class="metric-s">${m.best_classification}</div></div>`).join('');
-      $('#cvInfo').textContent = `5 折交叉验证 R² 均值 ${m.cv_r2.mean} ± ${m.cv_r2.std}`;
+      const metricCards = arr => arr.map(x =>
+        `<div class="metric"><div class="metric-k">${x.k}</div><div class="metric-v">${x.v}</div><div class="metric-s">${x.s}</div></div>`).join('');
+      $('#regMetrics').innerHTML = metricCards([
+        { k: '预测平均分差', v: br.MAE.toFixed(1) + ' 分', s: '越接近 0 越准' },
+        { k: '明显偏差', v: br.RMSE.toFixed(1) + ' 分', s: '大误差的量级' },
+        { k: '成绩吻合度', v: pct(br.R2), s: '越接近 100% 越好' },
+      ]);
+      $('#clfMetrics').innerHTML = metricCards([
+        { k: '整体准确率', v: pct(bc.Accuracy), s: '多数判断正确' },
+        { k: '预警可信度', v: pct(bc.Precision), s: '预警名单较可靠' },
+        { k: '风险发现率', v: pct(bc.Recall), s: '仍有部分漏判' },
+        { k: '综合表现', v: pct(bc.F1), s: '准确与全面的平衡' },
+        { k: '风险排序能力', v: pct(bc.ROC_AUC), s: '高风险分更靠前' },
+      ]);
+      $('#cvInfo').textContent = `重复检验：成绩吻合度平均 ${pct(m.cv_r2.mean)}，波动约 ${(m.cv_r2.std * 100).toFixed(1)}%`;
       const rows = [];
-      Object.keys(m.regression).forEach(k => rows.push([k, '回归', `MAE ${m.regression[k].MAE} · R² ${m.regression[k].R2}`]));
-      Object.keys(m.classification).forEach(k => rows.push([k, '分类', `F1 ${m.classification[k].F1} · AUC ${m.classification[k].ROC_AUC}`]));
+      const name = { Ridge: '线性回归', RandomForest: '随机森林', LogisticRegression: '逻辑分类' };
+      Object.keys(m.regression).forEach(k => rows.push([name[k] || k, '回归',
+        `平均差 ${m.regression[k].MAE.toFixed(1)} 分 · 吻合度 ${pct(m.regression[k].R2)}`]));
+      Object.keys(m.classification).forEach(k => rows.push([name[k] || k, '分类',
+        `预警可信度 ${pct(m.classification[k].Precision)} · 排序能力 ${pct(m.classification[k].ROC_AUC)}`]));
       $('#cmpTable').innerHTML = '<thead><tr><th>模型</th><th>任务</th><th>核心指标</th></tr></thead><tbody>' +
         rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td class="mono">${r[2]}</td></tr>`).join('') + '</tbody>';
 

@@ -339,11 +339,11 @@
     el('path', { d: `${dd} L ${sx(1)} ${sy(0)} L ${sx(0)} ${sy(0)} Z`, fill: areaGrad(s, C.brand) }, s);
     const path = el('path', { d: dd, fill: 'none', stroke: C.brand, 'stroke-width': 2.6 }, s);
     animPath(path, 1400);
-    text(s, m.l + iw / 2, h - 2, '假正率 FPR', { size: 12, anchor: 'middle' });
-    const t = text(s, 13, m.t + ih / 2, '真正率 TPR', { size: 12, anchor: 'middle' });
+    text(s, m.l + iw / 2, h - 2, '误报比例', { size: 12, anchor: 'middle' });
+    const t = text(s, 13, m.t + ih / 2, '识别比例', { size: 12, anchor: 'middle' });
     t.setAttribute('transform', `rotate(-90 13 ${m.t + ih / 2})`);
-    el('rect', { x: w - m.r - 82, y: m.t + 4, width: 78, height: 24, rx: 2, fill: C.brand }, s);
-    text(s, w - m.r - 43, m.t + 20, 'AUC ' + auc, { size: 13, anchor: 'middle', fill: '#fff', weight: 600 });
+    el('rect', { x: w - m.r - 112, y: m.t + 4, width: 108, height: 24, rx: 2, fill: C.brand }, s);
+    text(s, w - m.r - 58, m.t + 20, '区分能力 ' + auc, { size: 12, anchor: 'middle', fill: '#fff', weight: 600 });
   }
 
   /* ---------- 混淆矩阵 ---------- */
