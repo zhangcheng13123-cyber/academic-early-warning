@@ -327,9 +327,17 @@
         Math.min(100, d.weeks.reduce((a,w)=>a+(w.study_hours||0),0)/d.weeks.length*10),
         s.prev_score,
       ], ['作业完成','作业均分','测验均分','出勤率','学习时长','前序课'], d.class_avg);
-      $('#dReasons').innerHTML = d.top_features.map((f, i) =>
-        `<div class="reason"><span class="n">${i+1}</span><strong>${f.name}</strong>
-         <span class="muted">全局重要性 ${f.value.toFixed(3)}，对预测贡献居前</span></div>`).join('');
+      const plain = {
+        '前序课成绩': '以前课程基础越薄弱，越容易跟不上后续内容',
+        '出勤率': '缺课越多，学习过程越容易脱节',
+        '作业均分': '作业得分越低，说明知识掌握越不扎实',
+      };
+      $('#dReasons').innerHTML = d.top_features.map((f, i) => {
+        const pct = Math.round(f.value * 100);
+        const why = plain[f.name] || '该项与风险高低关系密切';
+        return `<div class="reason"><span class="n">${i+1}</span><strong>${f.name}</strong>
+         <span class="muted">${why}，判断依据占 ${pct}%</span></div>`;
+      }).join('');
 
       S.detailOpen = true;
       $('#detailMask').classList.add('open');
