@@ -36,6 +36,10 @@
 .card.tilt-target:hover { border-color: #a9c5e4; }
 .metric.tilt-target:hover { border-color: var(--brand); }
 
+/* 含表格的卡片保持静止：仅边框变色，不做任何位移或缩放 */
+.card.tilt-still { transition: border-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1)); }
+.card.tilt-still:hover { border-color: #a9c5e4; }
+
 /* ---------- 数字：靠近即放大 ---------- */
 .kpi-num,
 .metric-v,

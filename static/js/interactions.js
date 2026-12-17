@@ -10,6 +10,12 @@
 (function () {
   'use strict';
 
+  /* 含表格的卡片（名单页、模型对比表）完全静止：不倾斜、不缩放、不跟随光斑，
+     避免鼠标逐行移动时外框晃动，只保留 CSS 的边框变色反馈。 */
+  function isStatic(el) {
+    return el.classList.contains('card') && !!el.querySelector('.table-wrap');
+  }
+
   /* 触屏兼容由事件层的 pointerType === 'touch' 判定；
      此处不再用 (hover: hover) 媒体查询，避免部分内嵌浏览器误判而整体停用。 */
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,8 +54,7 @@
         tx: 0, ty: 0, ts: 1, tg: 0,        // 目标值
         mx: 50, my: 50,
         kind: kind,
-        // 表格卡几乎不倾斜：避免 3D 上下文影响粘性表头与逐行比对
-        maxTilt: el.querySelector('.table-wrap') ? 0.45 : MAX_TILT[kind]
+        maxTilt: MAX_TILT[kind]
       };
       states.set(el, s);
       el.classList.add('tilt-target');
@@ -100,6 +105,7 @@
     document.querySelectorAll(SEL + ':not(.tilt-target)').forEach(function (el) {
       // 详情弹窗内的卡片不参与倾斜，避免影响表单与图表阅读
       if (el.closest('.modal-mask')) return;
+      if (isStatic(el)) { el.classList.add('tilt-still'); return; }
       stateOf(el);
     });
   }
@@ -121,7 +127,7 @@
       return;
     }
     var el = e.target.closest ? e.target.closest(SEL) : null;
-    if (el && el.closest('.modal-mask')) el = null;
+    if (el && (el.closest('.modal-mask') || isStatic(el))) el = null;
 
     if (el !== current) {
       if (current) relax(current);
@@ -154,7 +160,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'touch' || busy()) return;
     var el = e.target.closest ? e.target.closest(SEL) : null;
-    if (!el || el.closest('.modal-mask')) return;
+    if (!el || el.closest('.modal-mask') || isStatic(el)) return;
     stateOf(el).ts = 1;
     wake();
   }, { passive: true });
