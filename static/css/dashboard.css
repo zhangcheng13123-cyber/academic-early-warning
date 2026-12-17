@@ -291,3 +291,21 @@ table.data td.ctr { text-align: center; }
 #view-model table.data thead th { font-size: 13px; color: #354253; padding: 11px 14px; background: #f1f4f8; }
 #view-model table.data tbody td { padding: 12px 14px; }
 #view-model #cvInfo { font-size: 13px; line-height: 1.7; color: #364253; }
+
+/* ============================================================
+   系统日志页：放大时间、操作类型与日志正文，提升可读性
+   ============================================================ */
+#view-logs { --ink-2: #364253; --ink-3: #55637a; }
+#view-logs .page-title { font-size: 19px; }
+#view-logs .page-desc { font-size: 13px; color: var(--ink-2); }
+#view-logs .card-title { font-size: 14px; color: var(--ink); }
+#view-logs .logs { font-size: 14px; line-height: 1.65; }
+#view-logs .logs li { gap: 18px; padding: 12px 2px; align-items: baseline; }
+#view-logs .logs time { font-size: 12.5px; color: #55637a; min-width: 148px; letter-spacing: .1px; }
+#view-logs .logs .act { font-size: 13.5px; min-width: 76px; }
+#view-logs .logs li > span:last-child { color: #2b3748; }
+@media (max-width: 720px) {
+  #view-logs .logs li { flex-wrap: wrap; gap: 4px 12px; }
+  #view-logs .logs time { min-width: 0; }
+  #view-logs .logs .act { min-width: 0; }
+}
