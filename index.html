@@ -124,11 +124,11 @@
           <div class="hero-head">
             <div>
               <h2 class="hero-title">全校学业风险概览</h2>
-              <div class="hero-desc">基于 8 周过程性数据 · 回归 + 分类双模型评估</div>
+              <div class="hero-desc">汇总 8 周学习记录 · 一套估算分数，一套判断挂科</div>
             </div>
             <div class="hero-stats">
-              <div class="hero-stat">测试集 R² <b id="heroR2">—</b></div>
-              <div class="hero-stat">ROC-AUC <b id="heroAuc">—</b></div>
+              <div class="hero-stat">成绩吻合度 <b id="heroR2">—</b></div>
+              <div class="hero-stat">风险排序能力 <b id="heroAuc">—</b></div>
               <div class="hero-stat">模型版本 <b id="heroVer">—</b></div>
             </div>
           </div>
@@ -305,38 +305,38 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">模型评估</h1>
-            <p class="page-desc">两种模型对比 · 重复检验 · 风险区分 · 判断对照 · 关键因素</p>
+            <p class="page-desc">四种方法效果对比 · 换批学生复验 · 识别风险学生 · 判断结果核对 · 关键因素</p>
           </div>
           <div class="page-meta">
-            <div>划分方式 <b>分层抽样</b></div>
-            <div>随机种子 <b>固定</b></div>
+            <div>数据分组 <b>按成绩分层抽取</b></div>
+            <div>重复检验 <b>使用同一分组</b></div>
           </div>
         </div>
         <div class="notice-line" id="modelMeta">—</div>
 
         <div class="grid12">
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">期末成绩预测 · 线性模型最优</div></div>
+            <div class="card-head"><div class="card-title">期末成绩预测 · 哪种方法更准</div></div>
             <div class="card-body"><div class="metrics" id="regMetrics"></div></div>
           </div>
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">挂科概率预测 · 逻辑模型最优</div></div>
+            <div class="card-head"><div class="card-title">挂科风险判断 · 哪种方法更准</div></div>
             <div class="card-body"><div class="metrics" id="clfMetrics"></div></div>
           </div>
         </div>
 
         <div class="grid12">
-          <div class="card span-4"><div class="card-head"><div class="card-title">风险区分效果</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">识别风险学生的效果</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
           <div class="card span-4"><div class="card-head"><div class="card-title">哪些信息最影响预警</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">判断结果对照</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">判断结果与实际对照</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
         </div>
 
         <div class="grid12">
           <div class="card span-6"><div class="card-head"><div class="card-title">预测分与实际分对照</div></div><div class="card-body"><div class="chart" id="chartScatter"></div></div></div>
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">模型对比</div></div>
+            <div class="card-head"><div class="card-title">四种方法效果对比</div></div>
             <div class="table-wrap"><table class="data" id="cmpTable"></table></div>
-            <div class="card-body" style="font-size:11px;color:var(--ink-2)" id="cvInfo"></div>
+            <div class="card-body" style="font-size:12px;line-height:1.65;color:var(--ink-2)" id="cvInfo"></div>
           </div>
         </div>
       </section>
@@ -389,7 +389,7 @@
 <script src="static/js/static-mode.js"></script>
 <script src="static/js/charts.js?v=31"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=27"></script>
+<script src="static/js/app.js?v=28"></script>
 <script src="static/js/interactions.js?v=25"></script>
 </body>
 </html>

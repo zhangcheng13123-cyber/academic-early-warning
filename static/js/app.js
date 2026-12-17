@@ -162,8 +162,8 @@
         api('/api/trend'), api('/api/score-distribution'),
       ]);
 
-      $('#heroR2').textContent = k.test_r2.toFixed(3);
-      $('#heroAuc').textContent = k.test_auc.toFixed(3);
+      $('#heroR2').textContent = (k.test_r2 * 100).toFixed(1) + '%';
+      $('#heroAuc').textContent = (k.test_auc * 100).toFixed(1) + '%';
       $('#heroVer').textContent = k.model_version;
       $('#modelVersion').textContent = k.model_version;
       countUp($('#kpiTotal'), k.total_students);
@@ -353,7 +353,7 @@
       const m = S.metrics;
       const br = m.regression[m.best_regression], bc = m.classification[m.best_classification];
       const pct = v => (v * 100).toFixed(1) + '%';
-      $('#modelMeta').textContent = `${m.version} · 训练于 ${m.trained_at.replace('T',' ')} · 样本 ${m.n_samples}（训练 ${m.n_train} / 测试 ${m.n_test}）`;
+      $('#modelMeta').textContent = `${m.version} · 更新于 ${m.trained_at.replace('T',' ')} · 共 ${m.n_samples} 名学生（${m.n_train} 人用于学习，${m.n_test} 人用于检验）`;
       const metricCards = arr => arr.map(x =>
         `<div class="metric"><div class="metric-k">${x.k}</div><div class="metric-v">${x.v}</div><div class="metric-s">${x.s}</div></div>`).join('');
       $('#regMetrics').innerHTML = metricCards([
@@ -368,15 +368,17 @@
         { k: '综合表现', v: pct(bc.F1), s: '准确与全面的平衡' },
         { k: '风险排序能力', v: pct(bc.ROC_AUC), s: '高风险分更靠前' },
       ]);
-      $('#cvInfo').textContent = `重复检验：成绩吻合度平均 ${pct(m.cv_r2.mean)}，波动约 ${(m.cv_r2.std * 100).toFixed(1)}%`;
+      $('#cvInfo').innerHTML =
+        '<div>说明：线性回归按各项因素加权估算分数，随机森林由多棵判断树综合估算，逻辑分类按概率判断是否挂科；随机森林分别用于两项任务，因此出现两次。</div>' +
+        `<div style="margin-top:4px">换不同批学生反复检验：成绩吻合度平均 ${pct(m.cv_r2.mean)}，上下波动约 ${(m.cv_r2.std * 100).toFixed(1)}%。</div>`;
       const rows = [];
       const name = { Ridge: '线性回归', RandomForest: '随机森林', LogisticRegression: '逻辑分类' };
-      Object.keys(m.regression).forEach(k => rows.push([name[k] || k, '回归',
-        `平均差 ${m.regression[k].MAE.toFixed(1)} 分 · 吻合度 ${pct(m.regression[k].R2)}`]));
-      Object.keys(m.classification).forEach(k => rows.push([name[k] || k, '分类',
-        `预警可信度 ${pct(m.classification[k].Precision)} · 排序能力 ${pct(m.classification[k].ROC_AUC)}`]));
-      $('#cmpTable').innerHTML = '<thead><tr><th>模型</th><th>任务</th><th>核心指标</th></tr></thead><tbody>' +
-        rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td class="mono">${r[2]}</td></tr>`).join('') + '</tbody>';
+      Object.keys(m.regression).forEach(k => rows.push([name[k] || k, '预测期末成绩',
+        `平均差 ${m.regression[k].MAE.toFixed(1)} 分 · 成绩吻合度 ${pct(m.regression[k].R2)}`]));
+      Object.keys(m.classification).forEach(k => rows.push([name[k] || k, '判断是否会挂科',
+        `预警可信度 ${pct(m.classification[k].Precision)} · 风险排序能力 ${pct(m.classification[k].ROC_AUC)}`]));
+      $('#cmpTable').innerHTML = '<thead><tr><th>方法</th><th>用来做什么</th><th>效果如何</th></tr></thead><tbody>' +
+        rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</tbody>';
 
       Charts.roc($('#chartRoc'), m.roc_curve, bc.ROC_AUC);
       Charts.hbar($('#chartImp'), m.feature_importance.slice().sort((a,b)=>b.value-a.value));
