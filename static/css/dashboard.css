@@ -277,13 +277,13 @@ table.data td.ctr { text-align: center; }
 #view-model .page-meta { font-size: 12px; color: var(--ink-2); }
 #view-model .page-meta b { font-size: 12.5px; }
 #view-model .notice-line { font-size: 12.5px; padding: 9px 13px; }
-#view-model .card-title { font-size: 13.5px; color: var(--ink); }
-#view-model .metrics { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-#view-model #clfMetrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-#view-model .metric { padding: 10px 10px; background: #fbfcfd; }
-#view-model .metric-k { font-size: 12px; font-weight: 500; color: #354253; line-height: 1.45; }
-#view-model .metric-v { font-size: 20px; color: var(--ink); }
-#view-model .metric-s { font-size: 11.5px; color: #4c5a6e; margin-top: 2px; line-height: 1.45; }
+#view-model .card-title { font-size: 14.5px; color: var(--ink); }
+#view-model .metrics { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
+#view-model #clfMetrics { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#view-model .metric { padding: 11px 9px; background: #fbfcfd; }
+#view-model .metric-k { font-size: 13px; font-weight: 600; color: #2c3a4d; line-height: 1.45; }
+#view-model .metric-v { font-size: 24px; line-height: 1.15; margin-top: 4px; color: var(--ink); }
+#view-model .metric-s { font-size: 12px; color: #46546a; margin-top: 3px; line-height: 1.5; }
 @media (max-width: 1290px) {
   #view-model #clfMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

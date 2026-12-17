@@ -10,10 +10,11 @@
 (function () {
   'use strict';
 
-  /* 含表格的卡片（名单页、模型对比表）完全静止：不倾斜、不缩放、不跟随光斑，
-     避免鼠标逐行移动时外框晃动，只保留 CSS 的边框变色反馈。 */
+  /* 含表格的卡片（名单页、模型对比表）与含指标小卡的卡片（模型评估页顶栏）完全静止：
+     外框不倾斜、不缩放、不跟随光斑，避免鼠标在框内移动时外框晃动；
+     指标小卡自身另有"靠近放大"的微动反馈，见下方 proximity()。 */
   function isStatic(el) {
-    return el.classList.contains('card') && !!el.querySelector('.table-wrap');
+    return el.classList.contains('card') && !!el.querySelector('.table-wrap, .metrics');
   }
 
   /* 触屏兼容由事件层的 pointerType === 'touch' 判定；
@@ -23,8 +24,10 @@
   var SEL = '.card, .kpi, .metric, .hero-stat';
 
   /* 旋转与放大克制在小幅范围：保留跟随指针的立体感，又不影响读表与查看详情 */
-  var MAX_TILT = { card: 1.4, kpi: 1.2, metric: 1.2, 'hero-stat': 1.0 };
-  var LIFT = { card: 1.008, kpi: 1.012, metric: 1.012, 'hero-stat': 1.04 };
+  var MAX_TILT = { card: 1.4, kpi: 1.2, metric: 0.9, 'hero-stat': 1.0 };
+  var LIFT = { card: 1.008, kpi: 1.012, metric: 1.0, 'hero-stat': 1.04 };
+  var NEAR_DIST = 48;   // 指标小卡靠近感应距离（像素）
+  var NEAR_MAX = 0.07;  // 指标小卡靠近最多再放大 7%
   var K = 0.17; // 阻尼系数：约 6 帧收敛，手感偏稳重
 
   var states = new Map();
@@ -50,8 +53,8 @@
     if (!s) {
       var kind = kindOf(el);
       s = {
-        rx: 0, ry: 0, sc: 1, gl: 0,        // 当前渲染值
-        tx: 0, ty: 0, ts: 1, tg: 0,        // 目标值
+        rx: 0, ry: 0, sc: 1, gl: 0, z: 1,        // 当前渲染值
+        tx: 0, ty: 0, ts: 1, tg: 0, tz: 1,       // 目标值
         mx: 50, my: 50,
         kind: kind,
         maxTilt: MAX_TILT[kind]
@@ -71,18 +74,21 @@
       s.ry += (s.ty - s.ry) * K;
       s.sc += (s.ts - s.sc) * K;
       s.gl += (s.tg - s.gl) * K;
+      s.z += (s.tz - s.z) * K;
 
       if (Math.abs(s.tx - s.rx) > 0.012 || Math.abs(s.ty - s.ry) > 0.012 ||
-          Math.abs(s.ts - s.sc) > 0.0008 || Math.abs(s.tg - s.gl) > 0.004) {
+          Math.abs(s.ts - s.sc) > 0.0008 || Math.abs(s.tg - s.gl) > 0.004 ||
+          Math.abs(s.tz - s.z) > 0.0006) {
         more = true;
       } else {
-        s.rx = s.tx; s.ry = s.ty; s.sc = s.ts; s.gl = s.tg;
+        s.rx = s.tx; s.ry = s.ty; s.sc = s.ts; s.gl = s.tg; s.z = s.tz;
       }
 
       el.style.setProperty('--rx', s.rx.toFixed(2) + 'deg');
       el.style.setProperty('--ry', s.ry.toFixed(2) + 'deg');
       el.style.setProperty('--sc', s.sc.toFixed(4));
       el.style.setProperty('--gl', s.gl.toFixed(3));
+      el.style.setProperty('--mz', s.z.toFixed(4));
       el.style.setProperty('--mx', s.mx.toFixed(1) + '%');
       el.style.setProperty('--my', s.my.toFixed(1) + '%');
     });
@@ -92,13 +98,31 @@
   function relax(el) {
     var s = states.get(el);
     if (!s) return;
-    s.tx = 0; s.ty = 0; s.ts = 1; s.tg = 0; s.mx = 50; s.my = 50;
+    s.tx = 0; s.ty = 0; s.ts = 1; s.tg = 0; s.tz = 1; s.mx = 50; s.my = 50;
     wake();
   }
 
   function relaxAll() {
     states.forEach(function (s, el) { relax(el); });
     current = null;
+  }
+
+  /* 指标小卡"靠近即放大"：按指针到小卡矩形的最短距离计算目标倍率，
+     由 rAF 阻尼插值写入 --mz，外框静止而内部小卡随靠近平滑放大。 */
+  function proximity(e) {
+    var list = document.querySelectorAll('.metrics .metric');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (!el.offsetParent) continue; // 不可见视图不参与
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      var dx = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0;
+      var dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      var near = d < NEAR_DIST ? Math.pow(1 - d / NEAR_DIST, 1.6) : 0;
+      stateOf(el).tz = 1 + NEAR_MAX * near;
+    }
+    wake();
   }
 
   function scan() {
@@ -138,6 +162,7 @@
         entering.tg = 1;
       }
     }
+    proximity(e);
     if (!el) return;
 
     var s = stateOf(el);
@@ -155,6 +180,12 @@
     s.my = py * 100;
     wake();
   }, { passive: true });
+
+  /* 指针离开窗口时全部回位，避免指标小卡停在放大状态 */
+  document.documentElement.addEventListener('mouseleave', function () {
+    if (current) current = null;
+    relaxAll();
+  });
 
   /* 点击瞬间收回缩放，给出轻微的按压反馈；随后 pointermove 会恢复 */
   document.addEventListener('pointerdown', function (e) {

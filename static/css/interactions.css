@@ -14,6 +14,7 @@
   --rx: 0deg;
   --ry: 0deg;
   --sc: 1;
+  --mz: 1;   /* 指标小卡靠近放大倍率（仅指标小卡由 JS 写入） */
   --mx: 50%;
   --my: 50%;
   --gl: 0;
@@ -25,7 +26,7 @@
     rgba(32, 107, 196, calc(.085 * var(--gl))),
     transparent 68%
   );
-  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--sc));
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(calc(var(--sc) * var(--mz)));
   transform-style: preserve-3d;
   backface-visibility: hidden;
   transition: border-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1));
@@ -36,9 +37,16 @@
 .card.tilt-target:hover { border-color: #a9c5e4; }
 .metric.tilt-target:hover { border-color: var(--brand); }
 
-/* 含表格的卡片保持静止：仅边框变色，不做任何位移或缩放 */
+/* 含表格或指标小卡的卡片外框保持静止：仅边框变色，不做任何位移或缩放 */
 .card.tilt-still { transition: border-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1)); }
 .card.tilt-still:hover { border-color: #a9c5e4; }
+
+/* 指标小卡：背景色平滑过渡，配合靠近放大更柔和 */
+.metric.tilt-target {
+  transition: border-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1)),
+              background-color .2s var(--ease, cubic-bezier(.4, 0, .2, 1));
+}
+.metric.tilt-target:hover { background-color: #fff; }
 
 /* ---------- 数字：靠近即放大 ---------- */
 .kpi-num,
