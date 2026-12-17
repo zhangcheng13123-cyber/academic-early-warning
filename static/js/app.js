@@ -341,6 +341,7 @@
 
       S.detailOpen = true;
       $('#detailMask').classList.add('open');
+      document.dispatchEvent(new CustomEvent('tilt-pause'));
     } catch (e) { toast('详情加载失败：' + e.message); }
   }
   function closeDetail() { S.detailOpen = false; $('#detailMask').classList.remove('open'); }

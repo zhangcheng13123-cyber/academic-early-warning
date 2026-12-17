@@ -16,14 +16,21 @@
 
   var SEL = '.card, .kpi, .metric, .hero-stat';
 
-  /* 旋转上限单位为度，悬停缩放依次作用于卡通栏、KPI、指标格与概览数字 */
-  var MAX_TILT = { card: 4.2, kpi: 3.2, metric: 3.4, 'hero-stat': 2.8 };
-  var LIFT = { card: 1.016, kpi: 1.022, metric: 1.024, 'hero-stat': 1.08 };
+  /* 旋转与放大克制在小幅范围：保留跟随指针的立体感，又不影响读表与查看详情 */
+  var MAX_TILT = { card: 1.4, kpi: 1.2, metric: 1.2, 'hero-stat': 1.0 };
+  var LIFT = { card: 1.008, kpi: 1.012, metric: 1.012, 'hero-stat': 1.04 };
   var K = 0.17; // 阻尼系数：约 6 帧收敛，手感偏稳重
 
   var states = new Map();
   var raf = 0;
   var current = null;
+
+  /* 详情弹窗打开或正在输入时暂停倾斜，避免阅读与录入被位移干扰 */
+  function busy() {
+    if (document.querySelector('.modal-mask.open')) return true;
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
 
   function kindOf(el) {
     if (el.classList.contains('card')) return 'card';
@@ -42,7 +49,7 @@
         mx: 50, my: 50,
         kind: kind,
         // 表格卡几乎不倾斜：避免 3D 上下文影响粘性表头与逐行比对
-        maxTilt: el.querySelector('.table-wrap') ? 1.1 : MAX_TILT[kind]
+        maxTilt: el.querySelector('.table-wrap') ? 0.45 : MAX_TILT[kind]
       };
       states.set(el, s);
       el.classList.add('tilt-target');
@@ -84,8 +91,17 @@
     wake();
   }
 
+  function relaxAll() {
+    states.forEach(function (s, el) { relax(el); });
+    current = null;
+  }
+
   function scan() {
-    document.querySelectorAll(SEL + ':not(.tilt-target)').forEach(function (el) { stateOf(el); });
+    document.querySelectorAll(SEL + ':not(.tilt-target)').forEach(function (el) {
+      // 详情弹窗内的卡片不参与倾斜，避免影响表单与图表阅读
+      if (el.closest('.modal-mask')) return;
+      stateOf(el);
+    });
   }
 
   /* 打标始终执行：reduced-motion 下仍保留 CSS 的 hover 数字与边框反馈 */
@@ -93,13 +109,19 @@
   if (document.readyState !== 'loading') scan();
   var mo = new MutationObserver(function () { scan(); });
   mo.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('tilt-pause', relaxAll);
 
   /* reduced-motion 下停用 JS 倾斜与缩放，保留静态 hover 反馈 */
   if (reduce) return;
 
   document.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'touch') return;
+    if (busy()) {
+      if (current) { relax(current); current = null; }
+      return;
+    }
     var el = e.target.closest ? e.target.closest(SEL) : null;
+    if (el && el.closest('.modal-mask')) el = null;
 
     if (el !== current) {
       if (current) relax(current);
@@ -130,9 +152,9 @@
 
   /* 点击瞬间收回缩放，给出轻微的按压反馈；随后 pointermove 会恢复 */
   document.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || busy()) return;
     var el = e.target.closest ? e.target.closest(SEL) : null;
-    if (!el) return;
+    if (!el || el.closest('.modal-mask')) return;
     stateOf(el).ts = 1;
     wake();
   }, { passive: true });

@@ -36,6 +36,24 @@
     t.style.left = x + 'px'; t.style.top = y + 'px';
   }
 
+  /* ---------- 靠近放大：外层组缩放，内层保留入场动画，互不覆盖 ---------- */
+  function zoomable(node, origin, transform) {
+    node.style.transformOrigin = origin;
+    node.style.transition = 'transform .18s cubic-bezier(.4,0,.2,1)';
+    node.dataset.zoom = transform;
+    return node;
+  }
+  function zoomText(t, scale) {
+    const x = t.getAttribute('x'), y = t.getAttribute('y');
+    return zoomable(t, `${x}px ${y}px`, `scale(${scale})`);
+  }
+  function bindZoom(trigger, targets) {
+    const on = () => targets.forEach(t => { t.style.transform = t.dataset.zoom; });
+    const off = () => targets.forEach(t => { t.style.transform = ''; });
+    trigger.addEventListener('mouseenter', on);
+    trigger.addEventListener('mouseleave', off);
+  }
+
   function el(tag, attrs, parent) {
     const n = document.createElementNS(NS, tag);
     for (const k in attrs) n.setAttribute(k, attrs[k]);
@@ -120,17 +138,24 @@
     }
     data.forEach((x, i) => {
       const y = 14 + i * rowH;
-      text(s, labelW, y + 16, x.name, { size: 13, fill: C.ink, weight: 600, anchor: 'end' });
-      el('rect', { x: barX, y: y + 4, width: barW, height: 22, rx: 2, fill: C.soft }, s);
+      const row = el('g', {}, s);
+      /* 命中区覆盖整行，指针靠近文字或色条都能触发放大 */
+      el('rect', { x: 0, y: y - 4, width: w, height: rowH, fill: 'transparent' }, row);
+      const label = text(row, labelW, y + 16, x.name, { size: 13, fill: C.ink, weight: 600, anchor: 'end' });
+      el('rect', { x: barX, y: y + 4, width: barW, height: 22, rx: 2, fill: C.soft }, row);
       const bw = (x.value / total) * barW;
-      const bar = el('rect', { x: barX, y: y + 4, width: bw, height: 22, rx: 2, fill: vgrad(s, colorOf(x.name)) }, s);
-      bar.style.transformOrigin = `${barX}px`;
-      bar.style.animation = `growBar .7s cubic-bezier(.4,0,.2,1) both`;
-      bar.style.animationDelay = (i * .08) + 's';
+      /* 外层负责悬停加粗，内层负责入场伸展，两层 transform 不冲突 */
+      const barZoom = zoomable(el('g', {}, row), `${barX}px ${y + 15}px`, 'scaleY(1.6)');
+      const anim = el('g', {}, barZoom);
+      anim.style.transformOrigin = `${barX}px ${y + 15}px`;
+      anim.style.animation = `growX .7s cubic-bezier(.4,0,.2,1) both`;
+      anim.style.animationDelay = (i * .08) + 's';
+      const bar = el('rect', { x: barX, y: y + 4, width: bw, height: 22, rx: 2, fill: vgrad(s, colorOf(x.name)) }, anim);
       const pct = (x.value / total * 100).toFixed(1);
       bindTip(bar, `<b>${x.name}</b><br>${x.value} 人 · 占比 ${pct}%`);
-      text(s, barX + barW + 10, y + 20, String(x.value), { size: 14, fill: C.ink, weight: 600 });
-      text(s, barX + barW + 48, y + 20, pct + '%', { size: 12, fill: C.text });
+      const vtext = text(row, barX + barW + 10, y + 20, String(x.value), { size: 14, fill: C.ink, weight: 600 });
+      const ptext = text(row, barX + barW + 48, y + 20, pct + '%', { size: 12, fill: C.text });
+      bindZoom(row, [barZoom, zoomText(label, 1.08), zoomText(vtext, 1.12), zoomText(ptext, 1.1)]);
     });
   }
 
@@ -183,6 +208,7 @@
       text(s, X(i), h - 14, String(lb), { size: 12, anchor: 'middle' });
     });
     el('line', { x1: m.l, y1: m.t + ih, x2: w - m.r, y2: m.t + ih, stroke: C.axis }, s);
+    const dotsByIndex = [];
     series.forEach((se, si) => {
       const col = se.color || SERIES[si % SERIES.length], pts = [];
       se.data.forEach((v, i) => { if (v != null) pts.push([X(i), scaleY(v), v, i]); });
@@ -196,7 +222,11 @@
       const path = el('path', { d: dd, fill: 'none', stroke: col, 'stroke-width': 2.6,
         'stroke-dasharray': se.dashed ? '6 4' : '', 'stroke-linejoin': 'round' }, s);
       animPath(path, 1200);
-      pts.forEach(p => el('circle', { cx: p[0], cy: p[1], r: 3.6, fill: '#fff', stroke: col, 'stroke-width': 2 }, s));
+      pts.forEach(p => {
+        const dot = el('circle', { cx: p[0], cy: p[1], r: 3.6, fill: '#fff', stroke: col, 'stroke-width': 2 }, s);
+        zoomable(dot, `${p[0]}px ${p[1]}px`, 'scale(1.75)');
+        (dotsByIndex[p[3]] = dotsByIndex[p[3]] || []).push(dot);
+      });
     });
     const guide = el('line', { x1: 0, y1: m.t, x2: 0, y2: m.t + ih, stroke: C.axis,
       'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0 }, s);
@@ -206,12 +236,17 @@
       const hit = el('rect', { x: gx - step / 2, y: m.t, width: step, height: ih, fill: 'transparent' }, s);
       hit.addEventListener('mouseenter', e => {
         guide.setAttribute('x1', gx); guide.setAttribute('x2', gx); guide.setAttribute('opacity', 1);
+        (dotsByIndex[i] || []).forEach(d => { d.style.transform = d.dataset.zoom; });
         const rows = series.filter(se => se.data[i] != null)
           .map(se => `${se.name || '系列'}：<b>${se.data[i]}</b>`).join('<br>');
         showTip(`<b>${lb}</b><br>${rows}`, e);
       });
       hit.addEventListener('mousemove', moveTip);
-      hit.addEventListener('mouseleave', () => { guide.setAttribute('opacity', 0); getTip().classList.remove('show'); });
+      hit.addEventListener('mouseleave', () => {
+        guide.setAttribute('opacity', 0);
+        (dotsByIndex[i] || []).forEach(d => { d.style.transform = ''; });
+        getTip().classList.remove('show');
+      });
     });
   }
 
@@ -235,18 +270,23 @@
     const grads = series.map((se, i) => vgrad(s, se.color || SERIES[i % SERIES.length]));
     labels.forEach((lb, gi) => {
       const gx = m.l + gw * gi + gw / 2;
+      /* 整列作为靠近区域：指针进入列内即放大该列柱子与柱顶数值 */
+      const colG = el('g', {}, s);
+      zoomable(colG, `${gx}px ${m.t + ih}px`, 'scale(1.07)');
+      el('rect', { x: m.l + gw * gi, y: m.t - 6, width: gw, height: ih + 8, fill: 'transparent' }, colG);
       series.forEach((se, si) => {
         const v = se.data[gi] || 0, bh = v / maxV * ih;
         const x = gx - (series.length * bw) / 2 + si * bw;
-        const r = el('rect', { x: x + 1, y: m.t + ih - bh, width: bw - 2, height: bh, rx: 2, fill: grads[si] }, s);
+        const r = el('rect', { x: x + 1, y: m.t + ih - bh, width: bw - 2, height: bh, rx: 2, fill: grads[si] }, colG);
         r.style.transformOrigin = `${x} ${m.t + ih}`;
         r.style.animation = 'growBar .65s cubic-bezier(.4,0,.2,1) both';
         r.style.animationDelay = (gi * .04 + si * .02) + 's';
         bindTip(r, `<b>${se.name || ''}</b><br>${lb}：${v}`);
         if (series.length <= 2 && bh > 14) {
-          text(s, x + bw / 2, m.t + ih - bh - 6, v, { size: 12.5, anchor: 'middle', fill: C.ink, weight: 600 });
+          text(colG, x + bw / 2, m.t + ih - bh - 6, v, { size: 12.5, anchor: 'middle', fill: C.ink, weight: 600 });
         }
       });
+      bindZoom(colG, [colG]);
       // gw 足够时平排居中，过窄时斜排；标签过长则截断
       const label = String(lb).slice(0, 8);
       if (gw >= 62) {
@@ -283,6 +323,8 @@
       const err = Math.abs(p.actual - p.predicted);
       const col = err <= 5 ? C.ok : err <= 10 ? C.brand : C.warn;
       const c = el('circle', { cx: sx(p.actual), cy: sy(p.predicted), r: 4, fill: col, opacity: .76 }, s);
+      zoomable(c, `${sx(p.actual)}px ${sy(p.predicted)}px`, 'scale(1.9)');
+      bindZoom(c, [c]);
       bindTip(c, `实际 <b>${p.actual}</b>　预测 <b>${p.predicted}</b><br>误差 ${err.toFixed(1)} 分`);
     });
     text(s, m.l + iw / 2, h - 2, '实际期末分', { size: 12, anchor: 'middle' });
@@ -308,16 +350,22 @@
     }
     data.forEach((x, i) => {
       const y = 12 + i * rowH;
-      text(s, labelW - 10, y + 17, x.name, { size: 13, fill: C.ink, anchor: 'end' });
-      el('rect', { x: labelW, y: y + 4, width: barW, height: 18, rx: 2, fill: C.soft }, s);
+      const row = el('g', {}, s);
+      /* 命中区覆盖整行，指针靠近文字或色条都能触发放大 */
+      el('rect', { x: 0, y: y, width: w, height: rowH, fill: 'transparent' }, row);
+      const label = text(row, labelW - 10, y + 17, x.name, { size: 13, fill: C.ink, anchor: 'end' });
+      el('rect', { x: labelW, y: y + 4, width: barW, height: 18, rx: 2, fill: C.soft }, row);
       const bw = x.value / max * barW;
       const col = mix(C.brand, C.cyan, i / Math.max(1, data.length - 1));
-      const r = el('rect', { x: labelW, y: y + 4, width: bw, height: 18, rx: 2, fill: col }, s);
-      r.style.transformOrigin = `${labelW}px`;
-      r.style.animation = 'growBar .6s cubic-bezier(.4,0,.2,1) both';
-      r.style.animationDelay = (i * .05) + 's';
+      const barZoom = zoomable(el('g', {}, row), `${labelW}px ${y + 13}px`, 'scaleY(1.7)');
+      const anim = el('g', {}, barZoom);
+      anim.style.transformOrigin = `${labelW}px ${y + 13}px`;
+      anim.style.animation = 'growX .6s cubic-bezier(.4,0,.2,1) both';
+      anim.style.animationDelay = (i * .05) + 's';
+      const r = el('rect', { x: labelW, y: y + 4, width: bw, height: 18, rx: 2, fill: col }, anim);
       bindTip(r, `<b>${x.name}</b><br>重要性 ${x.value.toFixed(3)}`);
-      text(s, labelW + barW + 8, y + 18, x.value.toFixed(3), { size: 12, fill: C.ink, weight: 600 });
+      const vtext = text(row, labelW + barW + 8, y + 18, x.value.toFixed(3), { size: 12, fill: C.ink, weight: 600 });
+      bindZoom(row, [barZoom, zoomText(label, 1.08), zoomText(vtext, 1.12)]);
     });
   }
 
@@ -393,6 +441,8 @@
       const p = pt(i, 1); el('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: C.grid }, s);
       const lp = pt(i, 1.2); text(s, lp[0], lp[1] + 4, names[i], { size: 12, anchor: 'middle', fill: C.ink });
     }
+    /* 同一维度上本人与班级平均两个点联动放大，并扩大命中半径便于靠近触发 */
+    const axisDots = [];
     if (Array.isArray(classAvg) && classAvg.length === values.length) {
       const avgPts = classAvg.map((v, i) => pt(i, Math.max(.05, v / 100)).join(',')).join(' ');
       const avgPoly = el('polygon', { points: avgPts, fill: C.gray, 'fill-opacity': .10, stroke: C.gray, 'stroke-width': 1.8, 'stroke-dasharray': '5 4' }, s);
@@ -400,16 +450,27 @@
       classAvg.forEach((v, i) => {
         const p = pt(i, Math.max(.05, v / 100));
         const dot = el('circle', { cx: p[0], cy: p[1], r: 2.8, fill: '#fff', stroke: C.gray, 'stroke-width': 1.6 }, s);
-        bindTip(dot, `${names[i]}：班级平均 <b>${v.toFixed(1)}</b>`);
+        zoomable(dot, `${p[0]}px ${p[1]}px`, 'scale(1.9)');
+        (axisDots[i] = axisDots[i] || []).push(dot);
       });
     }
     const vpts = values.map((v, i) => pt(i, Math.max(.05, v / 100)).join(',')).join(' ');
     const poly = el('polygon', { points: vpts, fill: C.brand, 'fill-opacity': .16, stroke: C.brand, 'stroke-width': 2 }, s);
     poly.style.animation = 'fadeUp .6s cubic-bezier(.4,0,.2,1) both';
+    const dotPos = [];
     values.forEach((v, i) => {
       const p = pt(i, Math.max(.05, v / 100));
       const dot = el('circle', { cx: p[0], cy: p[1], r: 3.6, fill: '#fff', stroke: C.brand, 'stroke-width': 2 }, s);
-      bindTip(dot, `${names[i]}：本人 <b>${v.toFixed(1)}</b>`);
+      zoomable(dot, `${p[0]}px ${p[1]}px`, 'scale(1.9)');
+      (axisDots[i] = axisDots[i] || []).push(dot);
+      dotPos.push(p);
+    });
+    values.forEach((v, i) => {
+      const p = dotPos[i];
+      const hit = el('circle', { cx: p[0], cy: p[1], r: 11, fill: 'transparent' }, s);
+      bindZoom(hit, axisDots[i] || []);
+      bindTip(hit, `${names[i]}：本人 <b>${v.toFixed(1)}</b>` +
+        (axisDots[i] && axisDots[i].length > 1 ? `<br>班级平均 <b>${classAvg[i].toFixed(1)}</b>` : ''));
     });
     const items = [{ name: '本人', color: C.brand }];
     if (Array.isArray(classAvg) && classAvg.length === values.length) items.push({ name: '班级平均', color: C.gray, dashed: true });
@@ -428,12 +489,20 @@
     let x = 0;
     data.forEach(v => {
       const wd = v.value / total * w;
-      const seg = el('rect', { x, y: barY, width: Math.max(1, wd - gap), height: barH, rx: 2, fill: colorOf(v.name) }, g);
+      const segW = Math.max(1, wd - gap);
+      const segG = el('g', {}, g);
+      /* 命中区上下各扩 8 像素，指针贴近色段即可触发加粗 */
+      el('rect', { x, y: barY - 8, width: segW, height: barH + 16, fill: 'transparent' }, segG);
+      const seg = el('rect', { x, y: barY, width: segW, height: barH, rx: 2, fill: colorOf(v.name) }, segG);
+      zoomable(seg, `${x + segW / 2}px ${barY + barH / 2}px`, 'scaleY(1.24)');
       bindTip(seg, `<b>${v.name}</b><br>${v.value} 人 · 占比 ${(v.value / total * 100).toFixed(1)}%`);
       /* 占比统一标在色段上方：任何段宽都不会挤压文字，也避免窄段贴边；
          直接挂到 svg 而非动画组，防止入场 scaleX 把文字横向拉伸 */
-      text(s, x + wd / 2 - gap / 2, barY - 9, (v.value / total * 100).toFixed(1) + '%',
+      const ptext = text(s, x + wd / 2 - gap / 2, barY - 9, (v.value / total * 100).toFixed(1) + '%',
         { size: 11.5, anchor: 'middle', fill: C.ink, weight: 600 });
+      zoomText(ptext, 1.16);
+      bindZoom(segG, [seg, ptext]);
+      bindZoom(ptext, [seg, ptext]);
       x += wd;
     });
     // 明细：三列等宽，人数与占比分行；整块在剩余空间垂直居中，消除底部空框
@@ -471,8 +540,11 @@
     values.forEach((v, i) => {
       const bh = v / maxV * ih, bx = m.l + gw * i + (gw - bw) / 2;
       const col = (passIdx > -1 && i < passIdx) ? C.risk : C.brand;
+      const binG = el('g', {}, s);
+      zoomable(binG, `${bx + bw / 2}px ${m.t + ih}px`, 'scale(1.08)');
+      el('rect', { x: m.l + gw * i, y: m.t - 6, width: gw, height: ih + 8, fill: 'transparent' }, binG);
       const r = el('rect', { x: bx, y: m.t + ih - bh, width: bw, height: Math.max(1, bh), rx: 2,
-        fill: col, 'fill-opacity': .9 }, s);
+        fill: col, 'fill-opacity': .9 }, binG);
       r.style.transformOrigin = `${bx + bw / 2}px ${m.t + ih}px`;
       r.style.animation = 'growBar .62s cubic-bezier(.4,0,.2,1) both';
       r.style.animationDelay = (i * .04) + 's';
@@ -480,9 +552,10 @@
       // 相邻柱数值标签上下错开，既保留全部数据又避免"7574"粘连
       if (v > 0) {
         const stagger = (gw < 58 && i % 2 === 1) ? 14 : 0;
-        text(s, bx + bw / 2, m.t + ih - bh - 7 - stagger, String(v),
+        text(binG, bx + bw / 2, m.t + ih - bh - 7 - stagger, String(v),
           { size: 12, anchor: 'middle', fill: C.ink, weight: 600 });
       }
+      bindZoom(binG, [binG]);
       // X 轴按像素密度抽稀，只显示数字避免"20分30分"挤成一团
       const raw = String(labels[i]).replace('分', '');
       const xSkip = gw < 46 ? Math.ceil(46 / gw) : 1;
