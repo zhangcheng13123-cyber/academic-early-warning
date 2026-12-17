@@ -14,6 +14,8 @@
     grid: '#eceff3', axis: '#a9b3c1', text: '#566274', ink: '#1f2a3a', soft: '#f6f8fa'
   };
   const SERIES = [C.brand, C.cyan, C.amber, C.ok, C.risk, '#5a7ca8', C.gray];
+  /* 模型评估页图表的次要文字：比通用灰色更深，避免在浅色卡片上发虚 */
+  const READ = '#3c485a';
 
   let tip = null;
   function getTip() {
@@ -312,13 +314,13 @@
       const v = lo + (hi - lo) * i / 4;
       el('line', { x1: m.l, y1: sy(v), x2: w - m.r, y2: sy(v), stroke: C.grid }, s);
       el('line', { x1: sx(v), y1: m.t, x2: sx(v), y2: m.t + ih, stroke: C.grid }, s);
-      text(s, m.l - 8, sy(v) + 4, String(v), { size: 12, anchor: 'end' });
-      text(s, sx(v), h - 18, String(v), { size: 12, anchor: 'middle' });
+      text(s, m.l - 8, sy(v) + 4, String(v), { size: 12.5, anchor: 'end', fill: READ });
+      text(s, sx(v), h - 18, String(v), { size: 12.5, anchor: 'middle', fill: READ });
     }
     el('line', { x1: m.l, y1: m.t + ih, x2: w - m.r, y2: m.t + ih, stroke: C.axis }, s);
     el('line', { x1: sx(lo), y1: sy(lo), x2: sx(hi), y2: sy(hi), stroke: C.ink,
       'stroke-width': 1.4, 'stroke-dasharray': '5 4', opacity: .55 }, s);
-    text(s, sx(hi) - 6, sy(hi) + 15, 'y = x', { size: 12, anchor: 'end', fill: C.ink });
+    text(s, sx(hi) - 6, sy(hi) + 15, 'y = x', { size: 12.5, anchor: 'end', fill: READ });
     pts.forEach(p => {
       const err = Math.abs(p.actual - p.predicted);
       const col = err <= 5 ? C.ok : err <= 10 ? C.brand : C.warn;
@@ -327,7 +329,7 @@
       bindZoom(c, [c]);
       bindTip(c, `实际 <b>${p.actual}</b>　预测 <b>${p.predicted}</b><br>误差 ${err.toFixed(1)} 分`);
     });
-    text(s, m.l + iw / 2, h - 2, '实际期末分', { size: 12, anchor: 'middle' });
+    text(s, m.l + iw / 2, h - 2, '实际期末分', { size: 13, anchor: 'middle', fill: READ });
   }
 
   /* ---------- 横向条形图：同色系深浅 ---------- */
@@ -340,20 +342,20 @@
     const d = dims(box, 460, 250), w = d.w, h = d.h;
     /* 行高随条目数收缩：7 个特征时不再把最后一行挤进刻度区 */
     const rowH = Math.max(24, Math.min(32, (h - 52) / data.length)), s = svg(box, w, h);
-    const labelW = 104, barW = w - labelW - 76;
+    const labelW = 110, barW = w - labelW - 84;
     const max = Math.max.apply(null, data.map(x => x.value)) || 1;
     /* 刻度减为 3 个：窄卡片内不再出现数字粘连 */
     for (let i = 0; i <= 2; i++) {
       const x = labelW + barW * i / 2;
       el('line', { x1: x, y1: 8, x2: x, y2: h - 24, stroke: C.grid, 'stroke-dasharray': '2 3' }, s);
-      text(s, x, h - 8, (max * i / 2).toFixed(2), { size: 11, anchor: 'middle' });
+      text(s, x, h - 8, (max * i / 2).toFixed(2), { size: 11.5, anchor: 'middle', fill: READ });
     }
     data.forEach((x, i) => {
       const y = 12 + i * rowH;
       const row = el('g', {}, s);
       /* 命中区覆盖整行，指针靠近文字或色条都能触发放大 */
       el('rect', { x: 0, y: y, width: w, height: rowH, fill: 'transparent' }, row);
-      const label = text(row, labelW - 10, y + 17, x.name, { size: 13, fill: C.ink, anchor: 'end' });
+      const label = text(row, labelW - 10, y + 18, x.name, { size: 14, fill: C.ink, anchor: 'end', weight: 500 });
       el('rect', { x: labelW, y: y + 4, width: barW, height: 18, rx: 2, fill: C.soft }, row);
       const bw = x.value / max * barW;
       const col = mix(C.brand, C.cyan, i / Math.max(1, data.length - 1));
@@ -364,7 +366,7 @@
       anim.style.animationDelay = (i * .05) + 's';
       const r = el('rect', { x: labelW, y: y + 4, width: bw, height: 18, rx: 2, fill: col }, anim);
       bindTip(r, `<b>${x.name}</b><br>重要性 ${x.value.toFixed(3)}`);
-      const vtext = text(row, labelW + barW + 8, y + 18, x.value.toFixed(3), { size: 12, fill: C.ink, weight: 600 });
+      const vtext = text(row, labelW + barW + 8, y + 18, x.value.toFixed(3), { size: 12.5, fill: C.ink, weight: 600 });
       bindZoom(row, [barZoom, zoomText(label, 1.08), zoomText(vtext, 1.12)]);
     });
   }
@@ -379,19 +381,19 @@
       const v = i / 5;
       el('line', { x1: m.l, y1: sy(v), x2: w - m.r, y2: sy(v), stroke: C.grid }, s);
       el('line', { x1: sx(v), y1: m.t, x2: sx(v), y2: m.t + ih, stroke: C.grid }, s);
-      text(s, m.l - 8, sy(v) + 4, v.toFixed(1), { size: 12, anchor: 'end' });
-      text(s, sx(v), h - 18, v.toFixed(1), { size: 12, anchor: 'middle' });
+      text(s, m.l - 8, sy(v) + 4, v.toFixed(1), { size: 12.5, anchor: 'end', fill: READ });
+      text(s, sx(v), h - 18, v.toFixed(1), { size: 12.5, anchor: 'middle', fill: READ });
     }
     el('line', { x1: sx(0), y1: sy(0), x2: sx(1), y2: sy(1), stroke: C.axis, 'stroke-dasharray': '5 4' }, s);
     const dd = points.map((p, i) => `${i ? 'L' : 'M'} ${sx(p.fpr)} ${sy(p.tpr)}`).join(' ');
     el('path', { d: `${dd} L ${sx(1)} ${sy(0)} L ${sx(0)} ${sy(0)} Z`, fill: areaGrad(s, C.brand) }, s);
     const path = el('path', { d: dd, fill: 'none', stroke: C.brand, 'stroke-width': 2.6 }, s);
     animPath(path, 1400);
-    text(s, m.l + iw / 2, h - 2, '误报比例', { size: 12, anchor: 'middle' });
-    const t = text(s, 13, m.t + ih / 2, '识别比例', { size: 12, anchor: 'middle' });
+    text(s, m.l + iw / 2, h - 2, '误报比例', { size: 13, anchor: 'middle', fill: READ });
+    const t = text(s, 13, m.t + ih / 2, '识别比例', { size: 13, anchor: 'middle', fill: READ });
     t.setAttribute('transform', `rotate(-90 13 ${m.t + ih / 2})`);
-    el('rect', { x: w - m.r - 112, y: m.t + 4, width: 108, height: 24, rx: 2, fill: C.brand }, s);
-    text(s, w - m.r - 58, m.t + 20, '区分能力 ' + auc, { size: 12, anchor: 'middle', fill: '#fff', weight: 600 });
+    el('rect', { x: w - m.r - 120, y: m.t + 4, width: 116, height: 25, rx: 2, fill: C.brand }, s);
+    text(s, w - m.r - 62, m.t + 21, '区分能力 ' + auc, { size: 12.5, anchor: 'middle', fill: '#fff', weight: 600 });
   }
 
   /* ---------- 混淆矩阵 ---------- */
@@ -401,11 +403,11 @@
     const x0 = (w - 2 * cell) / 2 + 12, y0 = (h - 2 * cell) / 2 + 14, s = svg(box, w, h);
     let max = 0; matrix.forEach(r => r.forEach(v => { if (v > max) max = v; })); max = max || 1;
     const tot = matrix.flat().reduce((a, b) => a + b, 0) || 1;
-    text(s, x0 + cell, y0 - 16, '预测结果', { size: 13, anchor: 'middle', fill: C.ink, weight: 600 });
-    text(s, x0 - 12, y0 + cell, '真实', { size: 13, anchor: 'end', fill: C.ink, weight: 600 });
+    text(s, x0 + cell, y0 - 16, '预测结果', { size: 13.5, anchor: 'middle', fill: C.ink, weight: 600 });
+    text(s, x0 - 12, y0 + cell, '真实', { size: 13.5, anchor: 'end', fill: C.ink, weight: 600 });
     ['通过', '挂科'].forEach((l, i) => {
-      text(s, x0 + cell * i + cell / 2, y0 - 3, l, { size: 12.5, anchor: 'middle' });
-      text(s, x0 - 10, y0 + cell * i + cell / 2 + 4, l, { size: 12.5, anchor: 'end' });
+      text(s, x0 + cell * i + cell / 2, y0 - 3, l, { size: 13, anchor: 'middle', fill: READ });
+      text(s, x0 - 10, y0 + cell * i + cell / 2 + 4, l, { size: 13, anchor: 'end', fill: READ });
     });
     matrix.forEach((row, ri) => row.forEach((v, ci) => {
       const a = .12 + .72 * (v / max);
@@ -415,16 +417,16 @@
       bindTip(r, `${ri ? '真实挂科' : '真实通过'} → ${ci ? '预测挂科' : '预测通过'}：<b>${v}</b> 人`);
       const dark = v / max > .55;
       text(s, x0 + cell * ci + cell / 2 - 1, y0 + cell * ri + cell / 2 + 2, String(v),
-        { size: 22, anchor: 'middle', fill: dark ? '#fff' : C.ink, weight: 600 });
-      text(s, x0 + cell * ci + cell / 2 - 1, y0 + cell * ri + cell / 2 + 20,
+        { size: 24, anchor: 'middle', fill: dark ? '#fff' : C.ink, weight: 600 });
+      text(s, x0 + cell * ci + cell / 2 - 1, y0 + cell * ri + cell / 2 + 21,
         (v / tot * 100).toFixed(1) + '%',
-        { size: 11.5, anchor: 'middle', fill: dark ? 'rgba(255,255,255,.85)' : C.text });
+        { size: 12.5, anchor: 'middle', fill: dark ? 'rgba(255,255,255,.95)' : READ });
     }));
     matrix.forEach((row, ri) => {
       const sum = row.reduce((a, b) => a + b, 0);
-      text(s, x0 + cell * 2 + 14, y0 + cell * ri + cell / 2 + 4, String(sum), { size: 12, fill: C.ink });
+      text(s, x0 + cell * 2 + 14, y0 + cell * ri + cell / 2 + 4, String(sum), { size: 12.5, fill: C.ink, weight: 500 });
     });
-    text(s, x0 + cell * 2 + 14, y0 - 3, '合计', { size: 12, fill: C.ink });
+    text(s, x0 + cell * 2 + 14, y0 - 3, '合计', { size: 12.5, fill: C.ink, weight: 500 });
   }
 
   /* ---------- 雷达：学生个人与班级平均双系列 ---------- */

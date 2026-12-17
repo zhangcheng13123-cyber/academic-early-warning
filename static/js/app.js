@@ -400,10 +400,10 @@
       ]);
       $('#clfMetrics').innerHTML = metricCards([
         { k: '整体准确率', v: pct(bc.Accuracy), s: '多数判断正确' },
-        { k: '预警可信度', v: pct(bc.Precision), s: '预警名单较可靠' },
+        { k: '预警可信度', v: pct(bc.Precision), s: '预警较可靠' },
         { k: '风险发现率', v: pct(bc.Recall), s: '仍有部分漏判' },
-        { k: '综合表现', v: pct(bc.F1), s: '准确与全面的平衡' },
-        { k: '风险排序能力', v: pct(bc.ROC_AUC), s: '高风险分更靠前' },
+        { k: '综合表现', v: pct(bc.F1), s: '准确全面兼顾' },
+        { k: '风险排序能力', v: pct(bc.ROC_AUC), s: '高风险更靠前' },
       ]);
       $('#cvInfo').innerHTML =
         '<div>说明：线性回归按各项因素加权估算分数，随机森林由多棵判断树综合估算，逻辑分类按概率判断是否挂科；随机森林分别用于两项任务，因此出现两次。</div>' +
