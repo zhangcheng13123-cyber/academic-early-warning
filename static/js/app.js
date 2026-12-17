@@ -331,13 +331,50 @@
         '前序课成绩': '以前课程基础越薄弱，越容易跟不上后续内容',
         '出勤率': '缺课越多，学习过程越容易脱节',
         '作业均分': '作业得分越低，说明知识掌握越不扎实',
+        '作业完成率': '作业缺交越多，平时练习投入越不足',
+        '测验均分': '每周小测得分偏低，说明阶段知识掌握不牢',
+        '周均学习时长': '课外学习时间偏少，复习与练习不够',
+        '提问次数': '主动提问偏少，遇到问题可能没有及时暴露',
       };
+      const avgOf = (key, scale) => {
+        const vs = d.weeks.map(w => w[key]).filter(v => v != null);
+        return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length * (scale || 1) : null;
+      };
+      const own = {
+        '作业完成率': avgOf('homework_rate', 100), '作业均分': avgOf('homework_avg', 1),
+        '测验均分': avgOf('quiz_avg', 1), '出勤率': avgOf('attendance', 100),
+        '周均学习时长': avgOf('study_hours', 1), '提问次数': avgOf('questions', 1),
+        '前序课成绩': s.prev_score,
+      };
+      const clsAvg = {
+        '作业完成率': d.class_avg[0], '作业均分': d.class_avg[1], '测验均分': d.class_avg[2],
+        '出勤率': d.class_avg[3],
+        '周均学习时长': d.class_avg[4] != null ? d.class_avg[4] / 10 : null,
+        '前序课成绩': d.class_avg[5], '提问次数': null,
+      };
+      const fmtVal = (name, v) => {
+        if (v == null || !isFinite(v)) return '—';
+        if (name === '前序课成绩' || name === '作业均分' || name === '测验均分') return v.toFixed(1) + ' 分';
+        if (name === '出勤率' || name === '作业完成率') return v.toFixed(0) + '%';
+        if (name === '周均学习时长') return v.toFixed(1) + ' 小时';
+        if (name === '提问次数') return v.toFixed(1) + ' 次';
+        return v.toFixed(1);
+      };
+      const topPct = Math.round(d.top_features.reduce((a, f) => a + f.value, 0) * 100);
       $('#dReasons').innerHTML = d.top_features.map((f, i) => {
         const pct = Math.round(f.value * 100);
         const why = plain[f.name] || '该项与风险高低关系密切';
-        return `<div class="reason"><span class="n">${i+1}</span><strong>${f.name}</strong>
-         <span class="muted">${why}，判断依据占 ${pct}%</span></div>`;
-      }).join('');
+        const cmp = own[f.name] != null
+          ? `本人 ${fmtVal(f.name, own[f.name])}` + (clsAvg[f.name] != null ? ` · 班级平均 ${fmtVal(f.name, clsAvg[f.name])}` : '')
+          : '';
+        return `<div class="reason"><span class="n">${i+1}</span>
+          <div class="reason-main">
+            <div class="reason-head"><strong>${f.name}</strong><span class="reason-cmp">${cmp}</span></div>
+            <div class="reason-why">${why}</div>
+          </div>
+          <span class="reason-pct">权重 ${pct}%</span></div>`;
+      }).join('') +
+        `<div class="reason-note">以上三项是模型整体判断时最看重的因素，排序对全校学生相同；百分比表示各项权重，三项合计约 ${topPct}%，其余因素合计约 ${100 - topPct}%。每项右侧给出该生本人与班级平均的对比，便于判断是否明显偏弱。</div>`;
 
       S.detailOpen = true;
       $('#detailMask').classList.add('open');

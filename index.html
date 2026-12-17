@@ -6,7 +6,7 @@
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
 <link rel="stylesheet" href="static/css/layout.css?v=20">
-<link rel="stylesheet" href="static/css/dashboard.css?v=29">
+<link rel="stylesheet" href="static/css/dashboard.css?v=30">
 <link rel="stylesheet" href="static/css/interactions.css?v=21">
 </head>
 <body>
@@ -369,10 +369,10 @@
     <div class="modal-body">
       <div class="facts" id="dFacts"></div>
       <div class="grid12" style="margin-bottom:14px">
-        <div class="card span-12"><div class="card-head"><div class="card-title">八周过程性趋势</div></div><div class="card-body"><div class="chart" id="dTrend"></div></div></div>
+        <div class="card span-12"><div class="card-head"><div class="card-title">八周过程性趋势</div></div><div class="card-body"><div class="chart" id="dTrend"></div><div class="chart-hint">折线只画每周都有记录、单位一致的三项：作业均分、测验均分、出勤率（%）；其余指标见下方八周平均画像。</div></div></div>
       </div>
       <div class="grid12">
-        <div class="card span-6"><div class="card-head"><div class="card-title">学习能力画像</div></div><div class="card-body"><div class="chart" id="dRadar"></div></div></div>
+        <div class="card span-6"><div class="card-head"><div class="card-title">学习能力画像</div></div><div class="card-body"><div class="chart" id="dRadar"></div><div class="chart-hint">六项取八周平均后与班级平均对照；前序课成绩为入校前成绩，没有周变化；提问次数仍参与模型计算，但权重很低，未画入图中。</div></div></div>
         <div class="card span-6"><div class="card-head"><div class="card-title">为什么会被预警</div></div><div class="card-body" id="dReasons"></div></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
@@ -389,7 +389,7 @@
 <script src="static/js/static-mode.js"></script>
 <script src="static/js/charts.js?v=31"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=28"></script>
+<script src="static/js/app.js?v=29"></script>
 <script src="static/js/interactions.js?v=25"></script>
 </body>
 </html>
