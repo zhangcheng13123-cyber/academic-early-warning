@@ -14,7 +14,16 @@
     sortKey: 'prob', sortDesc: true,
     metrics: null, classes: [],
     detailOpen: false,
+    isStatic: false,
+    editingId: null,
+    metricsEditable: true,
   };
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
 
   const ICON = {
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -38,12 +47,12 @@
     $('#loadingText').textContent = text || '正在加载数据…';
     $('#loading').classList.toggle('open', loadingN > 0);
   }
-  async function api(path) {
+  async function api(path, opts) {
     // 仅在请求超过 220ms 时才显示遮罩，避免本地快速响应造成的整页闪白
     let shown = false;
     const timer = setTimeout(() => { shown = true; loading(true); }, 220);
     try {
-      const r = await fetch(path, { cache: 'no-store' });
+      const r = await fetch(path, Object.assign({ cache: 'no-store' }, opts || {}));
       const d = await r.json();
       if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
       return d;
@@ -51,6 +60,13 @@
       clearTimeout(timer);
       if (shown) loading(false);
     }
+  }
+  function postApi(path, body) {
+    return api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
   }
 
   function countUp(node, target, dec) {
@@ -267,29 +283,58 @@
     skeleton($('#stuBody'), 6);
     try {
       const params = new URLSearchParams({ page: S.page, kw: S.kw, risk: S.risk, cls: S.cls });
-      const r = await api('/api/students?' + params);
+      let r = await api('/api/students?' + params);
+      // 删除最后一页最后一条后自动回退到有效页
+      if (r.page > 1 && r.page > (r.pages || 1)) { S.page = Math.max(1, r.pages || 1); r = await api('/api/students?' + new URLSearchParams({ page: S.page, kw: S.kw, risk: S.risk, cls: S.cls })); }
       $('#stuCount').textContent = r.total;
       $('#pageInfo').textContent = `第 ${r.page} / ${r.pages || 1} 页`;
       $('#pgPrev').disabled = r.page <= 1;
-      $('#pgNext').disabled = r.page >= r.pages;
+      $('#pgNext').disabled = r.page >= (r.pages || 1);
 
       if (!r.data.length) {
-        $('#stuBody').innerHTML = `<tr><td colspan="8">${emptyBox('没有匹配的学生', '请调整筛选条件后重试。')}</td></tr>`;
+        const filtering = S.kw || S.risk || S.cls;
+        $('#stuBody').innerHTML = `<tr><td colspan="8">${emptyBox(
+          filtering ? '没有匹配的学生' : '名单还是空的',
+          filtering ? '请调整查询条件后重试，或点击“重置”查看全部名单。' : '点击右上角“导入名单”批量导入 CSV，或“新增学生”逐条录入。')}</td></tr>`;
         $('#pgNums').innerHTML = '';
         return;
       }
       $('#stuBody').innerHTML = r.data.map(s => {
+        const pending = !s.risk_level;
         const isH = s.risk_level === '高风险', isM = s.risk_level === '中风险';
-        const cls = isH ? 'high' : isM ? 'mid' : 'low';
-        const col = isH ? Charts.C.risk : isM ? Charts.C.warn : Charts.C.ok;
+        const cls = pending ? 'pending' : isH ? 'high' : isM ? 'mid' : 'low';
+        const col = pending ? '#94a3b8' : isH ? Charts.C.risk : isM ? Charts.C.warn : Charts.C.ok;
+        const probCell = s.fail_prob == null ? '—'
+          : `<span class="pbar"><i style="width:${Math.round(s.fail_prob * 100)}%;background:${col}"></i></span>${(s.fail_prob * 100).toFixed(1)}%`;
         return `<tr class="${isH ? 'row-high' : isM ? 'row-mid' : ''}" data-id="${s.id}">
-          <td class="mono">${s.student_no}</td><td>${s.name}</td><td>${s.class_name}</td>
-          <td class="num">${s.final_score}</td><td class="num">${s.pred_score}</td>
-          <td class="num"><span class="pbar"><i style="width:${Math.round(s.fail_prob*100)}%;background:${col}"></i></span>${(s.fail_prob*100).toFixed(1)}%</td>
-          <td class="ctr"><span class="badge ${cls}">${s.risk_level}</span></td>
-          <td class="ctr">${icon('students')}</td></tr>`;
+          <td class="mono">${esc(s.student_no)}</td><td>${esc(s.name)}</td><td>${esc(s.class_name)}</td>
+          <td class="num">${s.final_score == null ? '—' : s.final_score}</td>
+          <td class="num">${s.pred_score == null ? '—' : s.pred_score}</td>
+          <td class="num">${probCell}</td>
+          <td class="ctr"><span class="badge ${cls}">${esc(s.risk_level || '待评估')}</span></td>
+          <td class="ctr ops">
+            <button class="op-btn" data-act="detail" data-id="${s.id}">画像</button>
+            <button class="op-btn" data-act="edit" data-id="${s.id}">编辑</button>
+            <button class="op-btn danger" data-act="del" data-id="${s.id}">删除</button>
+          </td></tr>`;
       }).join('');
-      $$('#stuBody tr[data-id]').forEach(tr => tr.addEventListener('click', () => openDetail(tr.dataset.id)));
+      $$('#stuBody tr[data-id]').forEach(tr => {
+        tr.addEventListener('click', e => {
+          const btn = e.target.closest('.op-btn');
+          const id = +tr.dataset.id;
+          if (btn) {
+            e.stopPropagation();
+            if (btn.dataset.act === 'detail') openDetail(id);
+            else if (btn.dataset.act === 'edit') openStudentModal(id);
+            else if (btn.dataset.act === 'del') {
+              const tds = tr.querySelectorAll('td');
+              askDelete(id, tds[0].textContent, tds[1].textContent);
+            }
+            return;
+          }
+          openDetail(id);
+        });
+      });
       renderPager(r.pages, r.page);
     } catch (e) { errorBox($('#view-students'), e, loadStudents); }
   }
@@ -310,17 +355,31 @@
   async function openDetail(id) {
     try {
       const d = await api('/api/student-detail?id=' + id), s = d.student;
-      const p = s.fail_prob || 0, cls = p >= .65 ? 'high' : p >= .35 ? 'mid' : 'low';
+      const pending = !s.risk_level || s.fail_prob == null;
+      const p = s.fail_prob || 0;
+      const cls = pending ? 'pending' : p >= .65 ? 'high' : p >= .35 ? 'mid' : 'low';
       $('#dName').textContent = s.name;
       $('#dNo').textContent = s.student_no;
-      $('#dBadge').innerHTML = `<span class="badge ${cls}">${s.risk_level || '—'}</span>`;
+      $('#dBadge').innerHTML = `<span class="badge ${cls}">${s.risk_level || '待评估'}</span>`;
       const items = [
-        ['班级', s.class_name], ['性别', s.gender], ['真实期末分', s.final_score],
+        ['班级', s.class_name], ['性别', s.gender],
+        ['真实期末分', s.final_score == null ? '—' : s.final_score],
         ['模型预测分', s.pred_score != null ? s.pred_score.toFixed(1) : '—'],
-        ['挂科概率', (p * 100).toFixed(1) + '%'], ['前序课成绩', s.prev_score],
+        ['挂科概率', s.fail_prob != null ? (p * 100).toFixed(1) + '%' : '—'],
+        ['前序课成绩', s.prev_score],
         ['模型版本', s.model_version || '—'], ['数据量', d.weeks.length + ' 周'],
       ];
-      $('#dFacts').innerHTML = items.map(x => `<div><div class="fact-k">${x[0]}</div><div class="fact-v">${x[1]}</div></div>`).join('');
+      $('#dFacts').innerHTML = items.map(x => `<div><div class="fact-k">${x[0]}</div><div class="fact-v">${esc(x[1])}</div></div>`).join('');
+
+      if (!d.weeks.length) {
+        $('#dTrend').innerHTML = `<div class="empty" style="padding:16px 10px"><h4>暂无八周过程记录</h4><p>该学生目前只有基本信息，尚未录入过程性指标，因此暂不计算预警等级与趋势画像。可在名单页点击“编辑”补录六项过程指标。</p></div>`;
+        $('#dRadar').innerHTML = `<div class="empty" style="padding:16px 10px"><h4>暂无可绘制的学习画像</h4><p>补录过程指标后，系统会自动生成八周记录并重新计算预警等级。</p></div>`;
+        $('#dReasons').innerHTML = `<div class="reason-note">该生尚未补齐过程指标，模型暂时无法给出个性化预警原因。全校整体上最看重的三项因素为：${d.top_features.map(f => esc(f.name) + '（权重 ' + Math.round(f.value * 100) + '%）').join('、')}；补齐过程数据后即可看到本人与班级平均的对比。</div>`;
+        S.detailOpen = true;
+        $('#detailMask').classList.add('open');
+        document.dispatchEvent(new CustomEvent('tilt-pause'));
+        return;
+      }
 
       Charts.line($('#dTrend'), {
         labels: d.weeks.map(w => '第' + w.week + '周'),
@@ -393,6 +452,239 @@
     } catch (e) { toast('详情加载失败：' + e.message); }
   }
   function closeDetail() { S.detailOpen = false; $('#detailMask').classList.remove('open'); }
+
+  /* ---------- 名单管理：新增 / 编辑 / 删除 / 批量导入 ---------- */
+  function refreshClassOptions() {
+    const cur = $('#fClass').value;
+    $('#fClass').innerHTML = '<option value="">全部班级</option>' +
+      S.classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (cur && S.classes.indexOf(cur) >= 0) $('#fClass').value = cur;
+  }
+
+  function syncClassNew() {
+    const isNew = $('#sfClass').value === '__new__';
+    $('#sfClassNew').style.display = isNew ? '' : 'none';
+    if (isNew) $('#sfClassNew').focus();
+  }
+  function fillClassSelect(value) {
+    const sel = $('#sfClass');
+    let opts = S.classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (value && S.classes.indexOf(value) < 0) {
+      opts = `<option value="${esc(value)}">${esc(value)}</option>` + opts;
+    }
+    sel.innerHTML = opts + '<option value="__new__">＋ 新建班级…</option>';
+    sel.value = value || (S.classes[0] || '__new__');
+    $('#sfClassNew').value = '';
+    $('#sfClassNew').style.display = sel.value === '__new__' ? '' : 'none';
+  }
+
+  const MFIELDS = [
+    ['homework_rate', '#sfHwRate', '作业完成率'],
+    ['homework_avg', '#sfHwAvg', '作业均分'],
+    ['quiz_avg', '#sfQuiz', '测验均分'],
+    ['attendance', '#sfAtt', '出勤率'],
+    ['study_hours', '#sfHours', '周均学习时长'],
+    ['questions', '#sfQ', '提问次数'],
+  ];
+  function setMetricsEnabled(on) { MFIELDS.forEach(f => { $(f[1]).disabled = !on; }); }
+
+  function openStudentModal(id) {
+    S.editingId = id || null;
+    const err = $('#sfError'); err.classList.remove('show'); err.textContent = '';
+    $('#stuTitle').textContent = id ? '编辑学生信息' : '新增学生';
+    ['#sfNo', '#sfName', '#sfPrev', '#sfFinal'].forEach(s => { $(s).value = ''; });
+    MFIELDS.forEach(f => { $(f[1]).value = ''; });
+    $('#sfGender').value = '男';
+    if (!id) {
+      S.metricsEditable = true;
+      fillClassSelect(S.classes[0] || '__new__');
+      setMetricsEnabled(true);
+      $('#sfMetricsTip').className = 'form-tip';
+      $('#sfMetricsTip').textContent = '六项全部填写后，系统按八周平均值生成 8 周记录并立即计算预警等级；只填基本信息则记为“待评估”，之后可再次编辑补录。';
+      $('#stuMask').classList.add('open');
+      setTimeout(() => $('#sfNo').focus(), 60);
+      return;
+    }
+    api('/api/student-detail?id=' + id).then(d => {
+      const s = d.student;
+      $('#sfNo').value = s.student_no || '';
+      $('#sfName').value = s.name || '';
+      fillClassSelect(s.class_name);
+      $('#sfGender').value = s.gender === '女' ? '女' : '男';
+      $('#sfPrev').value = s.prev_score == null ? '' : s.prev_score;
+      $('#sfFinal').value = s.final_score == null ? '' : s.final_score;
+      const hasWeeks = d.weeks && d.weeks.length > 0;
+      S.metricsEditable = !hasWeeks;
+      setMetricsEnabled(!hasWeeks);
+      if (hasWeeks) {
+        $('#sfMetricsTip').className = 'form-tip warn';
+        $('#sfMetricsTip').textContent = `该生已有 ${d.weeks.length} 周过程记录；为避免覆盖历史趋势，此处只修改基本信息。如需重录过程数据，可通过“导入名单”在对应列填写八周平均值后覆盖。`;
+      } else {
+        $('#sfMetricsTip').className = 'form-tip';
+        $('#sfMetricsTip').textContent = '该生尚未录入过程指标：六项全部填写后将生成 8 周记录并计算预警等级。';
+      }
+      $('#stuMask').classList.add('open');
+    }).catch(e => toast('读取学生信息失败：' + e.message));
+  }
+  function closeStudentModal() {
+    $('#stuMask').classList.remove('open');
+    S.editingId = null;
+  }
+
+  async function saveStudent() {
+    const err = $('#sfError');
+    err.classList.remove('show'); err.textContent = '';
+    const btn = $('#stuSave');
+    try {
+      const no = $('#sfNo').value.trim(), name = $('#sfName').value.trim();
+      let clsName = $('#sfClass').value;
+      if (clsName === '__new__') clsName = $('#sfClassNew').value.trim();
+      const gender = $('#sfGender').value;
+      const prevRaw = $('#sfPrev').value.trim(), finalRaw = $('#sfFinal').value.trim();
+      if (!no) throw new Error('请填写学号');
+      if (!/^[0-9A-Za-z_-]{4,20}$/.test(no)) throw new Error('学号需为 4–20 位字母、数字、下划线或短横线');
+      if (!name) throw new Error('请填写姓名');
+      if (!clsName) throw new Error('请选择或填写班级');
+      if (prevRaw === '') throw new Error('请填写前序课成绩');
+      const prev = Number(prevRaw);
+      if (!isFinite(prev) || prev < 0 || prev > 100) throw new Error('前序课成绩需在 0–100 之间');
+      let final = null;
+      if (finalRaw !== '') {
+        final = Number(finalRaw);
+        if (!isFinite(final) || final < 0 || final > 100) throw new Error('真实期末分需在 0–100 之间');
+      }
+      let metrics = undefined;
+      if (S.metricsEditable) {
+        const filled = MFIELDS.map(f => ({ key: f[0], label: f[2], raw: $(f[1]).value.trim() }));
+        if (filled.some(x => x.raw !== '')) {
+          const missing = filled.filter(x => x.raw === '').map(x => x.label);
+          if (missing.length) throw new Error('过程指标需六项全部填写，缺少：' + missing.join('、'));
+          metrics = {};
+          filled.forEach(x => {
+            const v = Number(x.raw);
+            if (!isFinite(v)) throw new Error(x.label + '必须是数字');
+            metrics[x.key] = v;
+          });
+        } else {
+          metrics = null;
+        }
+      }
+      const payload = { student_no: no, name: name, class_name: clsName, gender: gender, prev_score: prev, final_score: final };
+      if (metrics !== undefined) payload.metrics = metrics;
+      const isEdit = !!S.editingId;
+      if (isEdit) payload.id = S.editingId;
+      btn.disabled = true;
+      await postApi(isEdit ? '/api/student/update' : '/api/student/add', payload);
+      closeStudentModal();
+      try { S.classes = (await api('/api/classes')).data; refreshClassOptions(); } catch (e) { /* 忽略 */ }
+      let msg = (isEdit ? '已更新 ' : '已新增 ') + name;
+      if (metrics) msg += S.isStatic ? '，已保存过程指标（静态演示版不运行模型推理）' : '，已生成八周记录并计算预警';
+      else if (!isEdit) msg += S.isStatic ? '，已加入名单' : '，状态为待评估（可稍后编辑补录过程指标）';
+      toast(msg);
+      await loadStudents();
+    } catch (e) {
+      err.textContent = e.message;
+      err.classList.add('show');
+    } finally { btn.disabled = false; }
+  }
+
+  let confirmCb = null;
+  function closeConfirm() { $('#confirmMask').classList.remove('open'); confirmCb = null; }
+  function askConfirm(msg, cb) {
+    $('#confirmMsg').textContent = msg;
+    confirmCb = cb;
+    $('#confirmMask').classList.add('open');
+  }
+  function askDelete(id, no, name) {
+    askConfirm(`确认删除学生「${name}」（学号 ${no}）吗？删除后该生的八周过程记录与预警结果将一并移除，且无法恢复。`, async () => {
+      try {
+        await postApi('/api/student/delete', { id: id });
+        toast('已删除 ' + name);
+        await loadStudents();
+      } catch (e) { toast('删除失败：' + e.message); }
+    });
+  }
+
+  /* ---------- 批量导入 ---------- */
+  function openImport() {
+    $('#impError').classList.remove('show'); $('#impError').textContent = '';
+    const box = $('#impResult'); box.classList.remove('show', 'has-err'); box.innerHTML = '';
+    $('#impText').value = '';
+    $('#impFile').value = '';
+    $('#impFileInfo').textContent = '尚未选择文件，也可直接粘贴或拖入下方文本框';
+    $('#impMask').classList.add('open');
+  }
+  function closeImport() { $('#impMask').classList.remove('open'); }
+
+  function downloadTemplate() {
+    const lines = [
+      '学号,姓名,班级,性别,前序课成绩,真实期末分,作业完成率,作业均分,测验均分,出勤率,周均学习时长,提问次数',
+      '072101,张三,2025级软件工程3班,男,78,,85,76,80,92,6.5,4',
+      '072102,李四,2025级软件工程3班,女,66,,,,,,,',
+    ];
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '学生名单导入模板.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('模板已下载：第一行示例含过程指标，第二行示例仅基本信息');
+  }
+
+  async function readCsvFile(file) {
+    const buf = await file.arrayBuffer();
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      try { text = new TextDecoder('gbk').decode(buf); } catch (e2) { text = new TextDecoder('utf-8').decode(buf); }
+    }
+    return text.replace(/^\ufeff/, '');
+  }
+  async function pickImportFile(file) {
+    try {
+      const text = await readCsvFile(file);
+      $('#impText').value = text;
+      $('#impFileInfo').textContent = `已读取 ${file.name}（${(file.size / 1024).toFixed(1)} KB），确认下方内容后点击“开始导入”`;
+      $('#impError').classList.remove('show');
+    } catch (e) {
+      $('#impError').textContent = '文件读取失败：' + e.message;
+      $('#impError').classList.add('show');
+    }
+  }
+
+  async function runImport() {
+    const err = $('#impError'), resBox = $('#impResult');
+    err.classList.remove('show'); err.textContent = '';
+    resBox.classList.remove('show', 'has-err'); resBox.innerHTML = '';
+    const text = $('#impText').value.trim();
+    if (!text) {
+      err.textContent = '请先选择 CSV 文件、拖入文件或粘贴带表头的表格内容';
+      err.classList.add('show');
+      return;
+    }
+    const btn = $('#impGo');
+    btn.disabled = true; btn.textContent = '正在导入…';
+    try {
+      const r = await postApi('/api/students/import', { csv: text });
+      let html = `导入完成：共读取 ${r.total_rows} 行，<b>新增 ${r.added} 人</b>，<b>更新 ${r.updated} 人</b>` +
+        (r.failed ? `，<b>失败 ${r.failed} 行</b>` : '，全部成功') + '。';
+      if (S.isStatic) html += '<div style="margin-top:4px">当前为静态演示版：名单变动仅保存在本浏览器内存中，刷新页面后恢复初始快照；本地运行时数据写入 SQLite。</div>';
+      if (r.errors && r.errors.length) {
+        html += '<div class="imp-err-list">' + r.errors.map(e => `第 ${e.row} 行：${esc(e.msg)}`).join('<br>') + '</div>';
+        resBox.classList.add('has-err');
+      }
+      resBox.innerHTML = html;
+      resBox.classList.add('show');
+      try { S.classes = (await api('/api/classes')).data; refreshClassOptions(); } catch (e) { /* 忽略 */ }
+      toast(`导入完成：新增 ${r.added} 人，更新 ${r.updated} 人` + (r.failed ? `，${r.failed} 行有误` : ''));
+      await loadStudents();
+    } catch (e) {
+      err.textContent = e.message;
+      err.classList.add('show');
+    } finally { btn.disabled = false; btn.textContent = '开始导入'; }
+  }
 
   /* ---------- 模型评估 ---------- */
   async function loadModel() {
@@ -523,12 +815,40 @@
     $('#pgPrev').onclick = () => { if (S.page > 1) { S.page--; loadStudents(); } };
     $('#pgNext').onclick = () => { S.page++; loadStudents(); };
 
+    // 名单管理：新增 / 编辑 / 删除 / 导入
+    $('#btnAddStu').onclick = () => openStudentModal(null);
+    $('#btnImport').onclick = openImport;
+    $('#stuClose').onclick = closeStudentModal;
+    $('#stuCancel').onclick = closeStudentModal;
+    $('#stuSave').onclick = saveStudent;
+    $('#sfClass').onchange = syncClassNew;
+    $('#stuMask').onclick = e => { if (e.target.id === 'stuMask') closeStudentModal(); };
+    $('#impClose').onclick = closeImport;
+    $('#impCancel').onclick = closeImport;
+    $('#impGo').onclick = runImport;
+    $('#impTpl').onclick = downloadTemplate;
+    $('#impFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) pickImportFile(f); };
+    $('#impText').addEventListener('dragover', e => { e.preventDefault(); });
+    $('#impText').addEventListener('drop', e => {
+      e.preventDefault();
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) pickImportFile(f);
+    });
+    $('#impMask').onclick = e => { if (e.target.id === 'impMask') closeImport(); };
+    $('#confirmClose').onclick = closeConfirm;
+    $('#confirmCancel').onclick = closeConfirm;
+    $('#confirmOk').onclick = () => { const cb = confirmCb; closeConfirm(); if (cb) cb(); };
+    $('#confirmMask').onclick = e => { if (e.target.id === 'confirmMask') closeConfirm(); };
+
     $('#dClose').onclick = closeDetail;
     $('#dBack').onclick = closeDetail;
     $('#detailMask').onclick = e => { if (e.target.id === 'detailMask') closeDetail(); };
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         if (S.detailOpen) closeDetail();
+        else if ($('#stuMask').classList.contains('open')) closeStudentModal();
+        else if ($('#impMask').classList.contains('open')) closeImport();
+        else if ($('#confirmMask').classList.contains('open')) closeConfirm();
         else if (N.open) setNotif(false);
         else if (drawerOpen()) setDrawer(false);
         else if (S.view !== 'dashboard') back();
@@ -609,8 +929,21 @@
       initSort.querySelector('.sort').textContent = S.sortDesc ? '↓' : '↑';
     }
     try {
+      const h = await api('/api/health');
+      S.isStatic = h.mode === 'static-snapshot';
+    } catch (e) { /* 忽略 */ }
+    if (S.isStatic) {
+      const bar = $('#rosterMode');
+      if (bar) {
+        bar.textContent = '当前为 GitHub Pages 静态演示版：新增、编辑、删除与导入仅保存在本浏览器内存中，刷新页面后恢复初始名单；完整写入 SQLite 并记入系统日志的效果，请在本地运行 python web_server.py 体验。';
+        bar.style.background = '#fff8e6';
+        bar.style.borderLeftColor = '#d97706';
+        bar.style.color = '#7a4a00';
+      }
+    }
+    try {
       S.classes = (await api('/api/classes')).data;
-      $('#fClass').innerHTML = '<option value="">全部班级</option>' + S.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+      refreshClassOptions();
     } catch (e) { /* 静默 */ }
 
     const link = parseDeepLink();

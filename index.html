@@ -6,7 +6,7 @@
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
 <link rel="stylesheet" href="static/css/layout.css?v=23">
-<link rel="stylesheet" href="static/css/dashboard.css?v=33">
+<link rel="stylesheet" href="static/css/dashboard.css?v=34">
 <link rel="stylesheet" href="static/css/interactions.css?v=23">
 </head>
 <body>
@@ -256,27 +256,35 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">学生风险名单</h1>
-            <p class="page-desc">按挂科概率降序 · 点击任意行查看学生画像</p>
+            <p class="page-desc">按挂科概率降序 · 点击任意行查看学生画像 · 支持批量导入与单人增删改查</p>
           </div>
           <div class="page-meta">
             <div>数据口径 <b>模型预测结果</b></div>
             <div>更新方式 <b>批量推理入库</b></div>
           </div>
         </div>
+        <div class="notice-line" id="rosterMode">教师端名单管理：支持 CSV 批量导入、单人新增 / 编辑 / 删除；写操作实时写入本地 SQLite 并记入系统日志。</div>
 
         <div class="card">
           <div class="toolbar">
-            <input class="input input-sm" id="fKw" placeholder="姓名或学号…">
-            <select class="select" id="fRisk">
-              <option value="">全部风险等级</option>
-              <option value="高风险">高风险</option>
-              <option value="中风险">中风险</option>
-              <option value="低风险">低风险</option>
-            </select>
-            <select class="select" id="fClass"><option value="">全部班级</option></select>
-            <button class="btn btn-primary" id="btnFilter">筛选</button>
-            <button class="btn" id="btnClear">清除</button>
-            <span class="count-tag">共 <b id="stuCount">0</b> 条</span>
+            <div class="toolbar-left">
+              <input class="input input-sm" id="fKw" placeholder="姓名或学号，回车筛选…">
+              <select class="select" id="fRisk">
+                <option value="">全部风险等级</option>
+                <option value="高风险">高风险</option>
+                <option value="中风险">中风险</option>
+                <option value="低风险">低风险</option>
+                <option value="待评估">待评估（缺过程记录）</option>
+              </select>
+              <select class="select" id="fClass"><option value="">全部班级</option></select>
+              <button class="btn btn-primary" id="btnFilter">查询</button>
+              <button class="btn" id="btnClear">重置</button>
+            </div>
+            <div class="toolbar-right">
+              <span class="count-tag">共 <b id="stuCount">0</b> 条</span>
+              <button class="btn" id="btnImport" title="从 CSV 批量导入学生名单">导入名单</button>
+              <button class="btn btn-primary" id="btnAddStu" title="单个新增学生">＋ 新增学生</button>
+            </div>
           </div>
 
           <div class="table-wrap" id="stuTableWrap" style="max-height:none">
@@ -286,7 +294,7 @@
                 <th data-sort="final" class="num">真实分<span class="sort">↕</span></th>
                 <th data-sort="pred" class="num">预测分<span class="sort">↕</span></th>
                 <th data-sort="prob" class="num">挂科概率<span class="sort">↕</span></th>
-                <th class="ctr">风险等级</th><th class="ctr">画像</th>
+                <th class="ctr">风险等级</th><th class="ctr">操作</th>
               </tr></thead>
               <tbody id="stuBody"></tbody>
             </table>
@@ -384,6 +392,119 @@
   </div>
 </div>
 
+<!-- 新增 / 编辑学生 -->
+<div class="modal-mask" id="stuMask">
+  <div class="modal modal-md">
+    <div class="modal-head">
+      <div class="modal-title">
+        <span id="stuTitle">新增学生</span>
+        <span class="muted" style="font-size:12px;font-weight:400">带 * 为必填项</span>
+      </div>
+      <button class="icon-btn" id="stuClose" title="关闭 (Esc)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>学号 *</span>
+          <input class="input" id="sfNo" maxlength="20" placeholder="如 072101"></label>
+        <label class="field"><span>姓名 *</span>
+          <input class="input" id="sfName" maxlength="20" placeholder="如 张三"></label>
+        <label class="field"><span>班级 *</span>
+          <select class="select" id="sfClass"></select>
+          <input class="input" id="sfClassNew" maxlength="30" placeholder="输入新班级名称，如 2025级软件工程3班" style="display:none">
+        </label>
+        <label class="field"><span>性别 *</span>
+          <select class="select" id="sfGender"><option value="男">男</option><option value="女">女</option></select></label>
+        <label class="field"><span>前序课成绩（0–100）*</span>
+          <input class="input" id="sfPrev" type="number" min="0" max="100" step="0.1" placeholder="入校前先修课程成绩"></label>
+        <label class="field"><span>真实期末分（已知时填写）</span>
+          <input class="input" id="sfFinal" type="number" min="0" max="100" step="0.1" placeholder="选填，用于核对预测效果"></label>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-head">
+          过程性指标（八周平均，选填）
+          <span>六项全部填写后，系统自动生成 8 周记录并计算预警等级；不填则该生显示为“待评估”</span>
+        </div>
+        <div class="form-grid form-grid-3">
+          <label class="field"><span>作业完成率（%）</span>
+            <input class="input" id="sfHwRate" type="number" min="0" max="100" step="0.1" placeholder="0–100"></label>
+          <label class="field"><span>作业均分（0–100）</span>
+            <input class="input" id="sfHwAvg" type="number" min="0" max="100" step="0.1" placeholder="0–100"></label>
+          <label class="field"><span>测验均分（0–100）</span>
+            <input class="input" id="sfQuiz" type="number" min="0" max="100" step="0.1" placeholder="0–100"></label>
+          <label class="field"><span>出勤率（%）</span>
+            <input class="input" id="sfAtt" type="number" min="0" max="100" step="0.1" placeholder="0–100"></label>
+          <label class="field"><span>周均学习时长（小时）</span>
+            <input class="input" id="sfHours" type="number" min="0" max="24" step="0.1" placeholder="0–24"></label>
+          <label class="field"><span>提问次数（次/周）</span>
+            <input class="input" id="sfQ" type="number" min="0" max="200" step="1" placeholder="0–200"></label>
+        </div>
+        <div class="form-tip" id="sfMetricsTip"></div>
+      </div>
+
+      <div class="form-error" id="sfError"></div>
+      <div class="form-actions">
+        <button class="btn" id="stuCancel">取消</button>
+        <button class="btn btn-primary" id="stuSave">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入名单 -->
+<div class="modal-mask" id="impMask">
+  <div class="modal modal-md">
+    <div class="modal-head">
+      <div class="modal-title">批量导入学生名单</div>
+      <button class="icon-btn" id="impClose" title="关闭 (Esc)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <ol class="imp-steps">
+        <li>下载右侧 CSV 模板，按表头逐行填写学生信息（用 Excel 编辑后另存为 CSV 即可）。</li>
+        <li>必需列：学号、姓名、班级、前序课成绩；性别未填按“未知”处理；选填列：真实期末分与六项过程指标。</li>
+        <li>六项过程指标（作业完成率、作业均分、测验均分、出勤率、周均学习时长、提问次数）需同时填写，填写后自动计算预警等级。</li>
+        <li>学号已存在的学生按“更新”处理：更新基本信息，过程指标列为空时保留原有周记录。</li>
+      </ol>
+      <div class="imp-bar">
+        <button class="btn" id="impTpl">下载 CSV 模板</button>
+        <label class="btn" for="impFile" style="cursor:pointer">选择 CSV 文件</label>
+        <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+        <span class="imp-file" id="impFileInfo">尚未选择文件，也可直接粘贴或拖入下方文本框</span>
+      </div>
+      <textarea class="imp-text" id="impText" spellcheck="false" placeholder="在此粘贴带表头的表格内容，例如：&#10;学号,姓名,班级,性别,前序课成绩,真实期末分,作业完成率,作业均分,测验均分,出勤率,周均学习时长,提问次数&#10;072101,张三,2025级软件工程3班,男,78,,,,,,,"></textarea>
+      <div class="form-error" id="impError"></div>
+      <div class="imp-result" id="impResult"></div>
+      <div class="form-actions">
+        <button class="btn" id="impCancel">取消</button>
+        <button class="btn btn-primary" id="impGo">开始导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="modal-mask" id="confirmMask">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <div class="modal-title">确认删除</div>
+      <button class="icon-btn" id="confirmClose" title="取消">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="confirm-msg" id="confirmMsg">确认删除该学生吗？</div>
+      <div class="form-actions">
+        <button class="btn" id="confirmCancel">取消</button>
+        <button class="btn btn-danger" id="confirmOk">确认删除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="loading" id="loading"><div class="ring"></div><span id="loadingText">正在加载数据…</span></div>
 <div class="toast" id="toast"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span id="toastMsg"></span></div>
 
@@ -391,7 +512,7 @@
 <script src="static/js/static-mode.js"></script>
 <script src="static/js/charts.js?v=32"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=32"></script>
+<script src="static/js/app.js?v=33"></script>
 <script src="static/js/interactions.js?v=27"></script>
 </body>
 </html>
