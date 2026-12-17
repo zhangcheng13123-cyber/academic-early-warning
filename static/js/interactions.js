@@ -1,5 +1,5 @@
 /* ============================================================
-   interactions.js — 指针精细化交互驱动
+   interactions.js 指针精细化交互驱动
    职责：把指针位置换算为板块的缩放 / 3D 旋转 / 光斑坐标，
          通过 rAF 阻尼插值写入 CSS 变量，交给 CSS 合成层渲染。
    依赖：interactions.css
@@ -16,7 +16,7 @@
 
   var SEL = '.card, .kpi, .metric, .hero-stat';
 
-  /* 旋转上限（度）与悬停缩放：卡通栏 > KPI > 指标格 > 概览数字 */
+  /* 旋转上限单位为度，悬停缩放依次作用于卡通栏、KPI、指标格与概览数字 */
   var MAX_TILT = { card: 4.2, kpi: 3.2, metric: 3.4, 'hero-stat': 2.8 };
   var LIFT = { card: 1.016, kpi: 1.022, metric: 1.024, 'hero-stat': 1.08 };
   var K = 0.17; // 阻尼系数：约 6 帧收敛，手感偏稳重

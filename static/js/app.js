@@ -1,5 +1,5 @@
 /* ============================================================
-   app.js — 应用逻辑 v2
+   app.js 应用逻辑 v2
    导航栈 / 面包屑返回 / 按钮反馈 / 骨架与空态 / toast / ESC
    ============================================================ */
 (function () {
@@ -128,7 +128,7 @@
     home.setAttribute('aria-disabled', isHome ? 'true' : 'false');
   }
 
-  /* ---------- 导航（带返回栈） ---------- */
+  /* ---------- 导航：带返回栈 ---------- */
   function go(view, title, push) {
     if (push !== false && S.view !== view) S.stack.push(S.view);
     S.view = view;
@@ -326,7 +326,7 @@
         d.weeks.reduce((a,w)=>a+(w.attendance||0),0)/d.weeks.length*100,
         Math.min(100, d.weeks.reduce((a,w)=>a+(w.study_hours||0),0)/d.weeks.length*10),
         s.prev_score,
-      ], ['作业完成','作业均分','测验均分','出勤率','学习时长','前序课']);
+      ], ['作业完成','作业均分','测验均分','出勤率','学习时长','前序课'], d.class_avg);
       $('#dReasons').innerHTML = d.top_features.map((f, i) =>
         `<div class="reason"><span class="n">${i+1}</span><strong>${f.name}</strong>
          <span class="muted">全局重要性 ${f.value.toFixed(3)}，对预测贡献居前</span></div>`).join('');

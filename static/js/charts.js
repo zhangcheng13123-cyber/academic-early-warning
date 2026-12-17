@@ -1,5 +1,5 @@
 /* ============================================================
-   charts.js — 自研 SVG 图表引擎 v4（零外部依赖）
+   charts.js 自研 SVG 图表引擎 v4
    核心改动：viewBox 采用容器真实像素尺寸，1 单位 = 1 像素，
    文字不再随容器缩放而变小；图表高度铺满卡片；文字改为深色高对比。
    图表：风险条、迷你趋势、折线、柱状、散点、横向条、ROC、热力图、雷达、堆叠条、直方图
@@ -134,7 +134,7 @@
     });
   }
 
-  /* ---------- 迷你趋势（KPI 内固定尺寸，不自适应） ---------- */
+  /* ---------- 迷你趋势：KPI 内固定尺寸，不自适应 ---------- */
   function spark(box, values, color) {
     const w = 96, h = 28, s = svg(box, w, h);
     const min = Math.min.apply(null, values), max = Math.max.apply(null, values), rng = max - min || 1;
@@ -379,19 +379,29 @@
     text(s, x0 + cell * 2 + 14, y0 - 3, '合计', { size: 12, fill: C.ink });
   }
 
-  /* ---------- 雷达 ---------- */
-  function radar(box, values, names) {
+  /* ---------- 雷达：学生个人与班级平均双系列 ---------- */
+  function radar(box, values, names, classAvg) {
     const d = dims(box, 380, 250), w = d.w, h = d.h, s = svg(box, w, h);
-    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .34, n = values.length;
+    const cx = w / 2, cy = h / 2 + 8, R = Math.min(w, h - 22) * .32, n = values.length;
     const pt = (i, ratio) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + R * ratio * Math.cos(a), cy + R * ratio * Math.sin(a)]; };
     for (let ring = 1; ring <= 4; ring++) {
       const pts = []; for (let i = 0; i < n; i++) pts.push(pt(i, ring / 4).join(','));
       el('polygon', { points: pts.join(' '), fill: ring === 4 ? C.soft : 'none', stroke: C.grid }, s);
-      text(s, cx + 5, cy - R * ring / 4 + 4, String(ring * 25), { size: 11, fill: C.text });
+      text(s, cx + 5, cy - R * ring / 4 + 4, String(ring * 25), { size: 10.5, fill: C.text });
     }
     for (let i = 0; i < n; i++) {
       const p = pt(i, 1); el('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: C.grid }, s);
       const lp = pt(i, 1.2); text(s, lp[0], lp[1] + 4, names[i], { size: 12, anchor: 'middle', fill: C.ink });
+    }
+    if (Array.isArray(classAvg) && classAvg.length === values.length) {
+      const avgPts = classAvg.map((v, i) => pt(i, Math.max(.05, v / 100)).join(',')).join(' ');
+      const avgPoly = el('polygon', { points: avgPts, fill: C.gray, 'fill-opacity': .10, stroke: C.gray, 'stroke-width': 1.8, 'stroke-dasharray': '5 4' }, s);
+      bindTip(avgPoly, '<b>班级平均</b>');
+      classAvg.forEach((v, i) => {
+        const p = pt(i, Math.max(.05, v / 100));
+        const dot = el('circle', { cx: p[0], cy: p[1], r: 2.8, fill: '#fff', stroke: C.gray, 'stroke-width': 1.6 }, s);
+        bindTip(dot, `${names[i]}：班级平均 <b>${v.toFixed(1)}</b>`);
+      });
     }
     const vpts = values.map((v, i) => pt(i, Math.max(.05, v / 100)).join(',')).join(' ');
     const poly = el('polygon', { points: vpts, fill: C.brand, 'fill-opacity': .16, stroke: C.brand, 'stroke-width': 2 }, s);
@@ -399,8 +409,11 @@
     values.forEach((v, i) => {
       const p = pt(i, Math.max(.05, v / 100));
       const dot = el('circle', { cx: p[0], cy: p[1], r: 3.6, fill: '#fff', stroke: C.brand, 'stroke-width': 2 }, s);
-      bindTip(dot, `${names[i]}：<b>${v.toFixed(1)}</b>`);
+      bindTip(dot, `${names[i]}：本人 <b>${v.toFixed(1)}</b>`);
     });
+    const items = [{ name: '本人', color: C.brand }];
+    if (Array.isArray(classAvg) && classAvg.length === values.length) items.push({ name: '班级平均', color: C.gray, dashed: true });
+    legend(s, 12, 20, items);
   }
 
   /* ---------- 风险构成：100% 堆叠条 + 三列明细，铺满卡片 ---------- */
