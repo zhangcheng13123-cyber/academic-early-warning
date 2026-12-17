@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
-<link rel="stylesheet" href="static/css/layout.css?v=22">
+<link rel="stylesheet" href="static/css/layout.css?v=23">
 <link rel="stylesheet" href="static/css/dashboard.css?v=32">
 <link rel="stylesheet" href="static/css/interactions.css?v=22">
 </head>
@@ -66,16 +66,16 @@
       <button class="icon-btn" id="btnToggle" title="折叠侧栏">
         <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <div class="crumb">
-        <a class="home" id="crumbHome" title="返回总览驾驶舱">
+      <nav class="crumb" aria-label="当前位置">
+        <a class="home" id="crumbHome" href="#dashboard" title="返回总览驾驶舱">
           <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
           <span class="crumb-home-label">学业预警平台</span>
         </a>
         <span class="sep">/</span>
-        <span class="crumb-group" id="crumbGroup">工作台</span>
+        <a class="crumb-group" id="crumbGroup" href="#dashboard" title="前往总览驾驶舱">工作台</a>
         <span class="sep crumb-sep-2">/</span>
-        <strong id="crumbNow">总览驾驶舱</strong>
-      </div>
+        <a class="crumb-now" id="crumbNow" href="#dashboard" title="当前页面：总览驾驶舱">总览驾驶舱</a>
+      </nav>
       <div class="top-spacer"></div>
 
       <div class="top-search">
@@ -391,7 +391,7 @@
 <script src="static/js/static-mode.js"></script>
 <script src="static/js/charts.js?v=32"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=31"></script>
+<script src="static/js/app.js?v=32"></script>
 <script src="static/js/interactions.js?v=26"></script>
 </body>
 </html>

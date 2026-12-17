@@ -65,6 +65,7 @@
 
   const TITLE = { dashboard: '总览驾驶舱', students: '学生风险名单', model: '模型评估', logs: '系统日志' };
   const GROUP = { dashboard: '工作台', students: '工作台', model: '分析', logs: '分析' };
+  const GROUP_HOME = { '工作台': 'dashboard', '分析': 'model' };
 
   /* ---------- 侧栏：桌面折叠 rail / 窄屏抽屉 ---------- */
   function drawerOpen() { return $('#sidebar').classList.contains('mobile-open'); }
@@ -118,14 +119,23 @@
     }
   }
 
-  /* ---------- 面包屑：站点 / 分组 / 当前页 ---------- */
+  /* ---------- 面包屑：站点 / 分组 / 当前页（三段均为真实链接，href 指向对应视图） ---------- */
   function updateCrumb(view, title) {
-    $('#crumbGroup').textContent = GROUP[view] || '';
-    $('#crumbNow').textContent = title || TITLE[view] || '';
-    const isHome = view === 'dashboard';
+    const grp = GROUP[view] || '';
+    const grpView = GROUP_HOME[grp] || 'dashboard';
+    const nowText = title || TITLE[view] || '';
+    const grpEl = $('#crumbGroup');
+    grpEl.textContent = grp;
+    grpEl.setAttribute('href', '#' + grpView);
+    grpEl.setAttribute('title', '前往' + TITLE[grpView]);
+    const nowEl = $('#crumbNow');
+    nowEl.textContent = nowText;
+    nowEl.setAttribute('href', '#' + view);
+    nowEl.setAttribute('title', '当前页面：' + nowText + '（点击刷新本页数据）');
+    nowEl.setAttribute('aria-current', 'page');
     const home = $('#crumbHome');
-    home.classList.toggle('is-current', isHome);
-    home.setAttribute('aria-disabled', isHome ? 'true' : 'false');
+    home.setAttribute('href', '#dashboard');
+    home.setAttribute('title', view === 'dashboard' ? '当前：总览驾驶舱' : '返回总览驾驶舱');
   }
 
   /* ---------- 导航：带返回栈 ---------- */
@@ -136,6 +146,7 @@
     $('#view-' + view).classList.add('active');
     $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
     updateCrumb(view, title);
+    try { history.replaceState(null, '', '#' + view); } catch (e) { /* 特殊环境下忽略 */ }
     closeDrawer();
     setNotif(false);
     if (view === 'dashboard') loadDashboard();
@@ -461,10 +472,29 @@
     $('#sideClose').onclick = () => setDrawer(false);
     $('#sideScrim').onclick = () => setDrawer(false);
 
-    $('#crumbHome').onclick = () => {
+    $('#crumbHome').onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
       if (S.view === 'dashboard') { toast('已在总览驾驶舱'); return; }
       go('dashboard', TITLE.dashboard);
     };
+    $('#crumbGroup').onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      const target = GROUP_HOME[GROUP[S.view]] || 'dashboard';
+      if (S.view === target) { toast('已在' + TITLE[target]); return; }
+      go(target, TITLE[target]);
+    };
+    $('#crumbNow').onclick = e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      go(S.view, TITLE[S.view], false);
+      toast('已刷新' + TITLE[S.view]);
+    };
+    addEventListener('hashchange', () => {
+      const v = location.hash.replace(/^#/, '');
+      if (TITLE[v] && v !== S.view) go(v, TITLE[v]);
+    });
     $('#sideHome').onclick = () => {
       if (S.view === 'dashboard') { toast('已在总览驾驶舱'); return; }
       go('dashboard', TITLE.dashboard);
@@ -562,7 +592,8 @@
   /* ---------- 深链接：?view=students&id=5 直接进入指定视图 ---------- */
   function parseDeepLink() {
     const q = new URLSearchParams(location.search);
-    const v = q.get('view') || '';
+    const hv = location.hash.replace(/^#/, '');
+    const v = q.get('view') || (TITLE[hv] ? hv : '');
     const id = q.get('id');
     const view = id ? 'students'
       : (['dashboard', 'students', 'model', 'logs'].indexOf(v) >= 0 ? v : 'dashboard');

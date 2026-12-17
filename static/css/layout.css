@@ -183,7 +183,7 @@
   animation: fadeUp var(--enter) var(--ease) both;
 }
 .crumb { overflow: hidden; }
-.crumb strong, .crumb .home { overflow: hidden; text-overflow: ellipsis; }
+.crumb a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; cursor: pointer; border-radius: 4px; }
 .crumb .home { display: inline-flex; align-items: center; gap: 5px; }
 .top-spacer { flex: 1 1 auto; min-width: 8px; }
 .icon-btn {
@@ -196,16 +196,12 @@
 .icon-btn:hover { background: var(--surface-alt); border-color: var(--line); color: var(--brand); }
 
 .crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
-.crumb a { color: var(--ink-3); }
-.crumb .home:not(.is-current) { color: var(--brand); }
-.crumb .home:not(.is-current):hover { color: var(--brand-deep); text-decoration: underline; }
+.crumb a { color: var(--brand); }
+.crumb a:hover { color: var(--brand-deep); text-decoration: underline; text-underline-offset: 3px; }
+.crumb a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .crumb .sep { color: var(--line-strong); }
-.crumb strong { color: var(--ink); font-weight: 600; }
-.crumb .home { display: inline-flex; align-items: center; gap: 5px; }
-.crumb .crumb-group { color: var(--ink-3); }
-/* 已在首页时，站点名退化为标签，避免"点了还是同一页"的误导 */
-.crumb .home.is-current { color: var(--ink-3); cursor: default; }
-.crumb .home.is-current:hover { color: var(--ink-3); }
+.crumb .crumb-now { color: var(--brand-deep); font-weight: 600; }
+.crumb .crumb-group { font-weight: 400; }
 
 /* ---------- 通知面板 ---------- */
 .notif { position: relative; display: flex; }
@@ -354,7 +350,7 @@
 /* ---------- 顶栏分档适配（按内容宽度逐级隐藏次要信息） ---------- */
 /* 第 1 档：隐藏面包屑中间分组段 */
 @media (max-width: 1400px) {
-  .crumb-group, .crumb-sep-2 { display: none; }
+  .crumb a.crumb-group, .crumb-sep-2 { display: none; }
 }
 /* 第 2 档：运行状态只保留圆点，隐藏版本号与首页文字 */
 @media (max-width: 1280px) {
@@ -379,7 +375,7 @@
 /* 第 5 档：极窄屏只保留汉堡 + 当前页 + 通知 */
 @media (max-width: 620px) {
   .live, .top-user { display: none; }
-  .crumb strong { max-width: 110px; }
+  .crumb .crumb-now { max-width: 110px; }
 }
 @media (max-width: 900px) {
   .sidebar {
