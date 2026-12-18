@@ -365,3 +365,12 @@ table.data td.ctr { text-align: center; }
   .form-grid, .form-grid-3 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
   .toolbar-right { margin-left: 0; width: 100%; }
 }
+
+/* ============================================================
+   模型评估页 · 公开数据集实证卡片
+   ============================================================ */
+#view-model #ouladSummary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#view-model #ouladSummary .metric-k { font-size: 12.5px; }
+@media (max-width: 1100px) {
+  #view-model #ouladSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

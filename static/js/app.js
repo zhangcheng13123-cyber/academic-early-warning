@@ -724,7 +724,54 @@
       Charts.hbar($('#chartImp'), m.feature_importance.slice().sort((a,b)=>b.value-a.value));
       Charts.heatmap($('#chartCm'), m.confusion_matrix);
       Charts.scatter($('#chartScatter'), { points: m.test_scatter });
+
+      await renderOulad(metricCards, pct);
     } catch (e) { errorBox($('#view-model'), e, loadModel); }
+  }
+
+  /* ---------- 公开数据集实证（OULAD） ---------- */
+  async function renderOulad(metricCards, pct) {
+    let od;
+    try { od = await api('/api/oulad'); } catch (e) { od = null; }
+    if (!od || !od.dataset || !od.metrics) {
+      $('#ouladHead').style.display = 'none';
+      return;
+    }
+    const ds = od.dataset, om = od.metrics;
+    $('#ouladMeta').textContent =
+      `数据取自英国开放大学 OULAD（CC BY 4.0）；仅用开课后前 8 周（第 0～55 天）可获得的信息构造特征，` +
+      `剔除无评估成绩记录的 GGG 模块 ${ds.excluded_no_score || 0} 人后，实证样本 ${ds.students.toLocaleString()} 人。`;
+    const pctOf = v => (v * 100).toFixed(1) + '%';
+    $('#ouladSummary').innerHTML = metricCards([
+      { k: '实证样本', v: ds.students.toLocaleString() + ' 人', s: `覆盖 ${ds.modules} 门课程、${ds.presentations} 个学期` },
+      { k: '挂科或退课比例', v: pctOf(ds.fail_ratio), s: '公开数据的真实标签' },
+      { k: '观察窗口', v: '前 8 周', s: '开课后第 0～55 天' },
+      { k: '实证特征', v: '6 项', s: '公开数据不含前序课成绩' },
+    ]);
+
+    const get = key => (od.compare || []).find(x => x.name.indexOf(key) >= 0) || { sim: 0, oulad: 0 };
+    const r2 = get('R²'), mae = get('MAE'), acc = get('准确率'), f1 = get('F1'), auc = get('AUC');
+    Charts.rose($('#chartOuladRose'), (om.risk_distribution || []).map(x => ({ name: x.level, value: x.count })));
+    Charts.multiRadar($('#chartOuladRadar'), {
+      axes: ['成绩吻合度', '预测精度', '整体准确率', '综合表现', '风险排序'],
+      series: [
+        { name: '模拟数据', color: Charts.C.brand, values: [r2.sim, 1 - mae.sim / 100, acc.sim, f1.sim, auc.sim] },
+        { name: '公开数据', color: Charts.C.amber, values: [r2.oulad, 1 - mae.oulad / 100, acc.oulad, f1.oulad, auc.oulad] },
+      ],
+    });
+    Charts.hbar($('#chartOuladImp'), (om.feature_importance || []).slice().sort((a, b) => b.value - a.value));
+
+    const fmt = (name, v) => name.indexOf('MAE') >= 0 ? v.toFixed(1) + ' 分' : (v * 100).toFixed(1) + '%';
+    $('#ouladCmpTable').innerHTML =
+      '<thead><tr><th>指标</th><th class="num">本项目模拟数据（360 人）</th><th class="num">公开数据 OULAD（' + ds.students.toLocaleString() + ' 人）</th></tr></thead><tbody>' +
+      (od.compare || []).map(x => `<tr><td>${x.name}</td><td class="num">${fmt(x.name, x.sim)}</td><td class="num">${fmt(x.name, x.oulad)}</td></tr>`).join('') +
+      '</tbody>';
+    const mapText = (od.mapping || []).map(x => `${x.target}←${x.source}`).join('；');
+    $('#ouladNote').innerHTML =
+      `<div>指标口径：${mapText}。</div>` +
+      `<div style="margin-top:4px">两套数据使用相同的分层划分（75% 学习、25% 检验）、中位数填充与同一组超参数；` +
+      `公开数据的成绩吻合度、风险排序能力低于模拟数据，符合“真实教务数据噪声更大、过程指标与期末结果关联更弱”的预期，` +
+      `但在 ${(ds.vle_window_rows / 10000).toFixed(0)} 万条课程点击记录的支撑下，风险排序能力仍达到 ${pct(auc.oulad)}。</div>`;
   }
 
   /* ---------- 日志 ---------- */

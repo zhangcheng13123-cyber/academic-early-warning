@@ -372,6 +372,8 @@
         return respond(D.trend);
       case 'metrics':
         return respond(D.metrics);
+      case 'oulad':
+        return respond(D.oulad || { error: '公开数据集实证结果暂缺' });
       case 'classes':
         return respond({ data: classList.slice() });
       case 'logs':

@@ -6,7 +6,7 @@
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
 <link rel="stylesheet" href="static/css/layout.css?v=23">
-<link rel="stylesheet" href="static/css/dashboard.css?v=34">
+<link rel="stylesheet" href="static/css/dashboard.css?v=35">
 <link rel="stylesheet" href="static/css/interactions.css?v=23">
 </head>
 <body>
@@ -315,7 +315,7 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">模型评估</h1>
-            <p class="page-desc">四种方法效果对比 · 换批学生复验 · 识别风险学生 · 判断结果核对 · 关键因素</p>
+            <p class="page-desc">四种方法效果对比 · 换批学生复验 · 公开数据集实证 · 关键因素</p>
           </div>
           <div class="page-meta">
             <div>数据分组 <b>按成绩分层抽取</b></div>
@@ -347,6 +347,33 @@
             <div class="card-head"><div class="card-title">四种方法效果对比</div></div>
             <div class="table-wrap"><table class="data" id="cmpTable"></table></div>
             <div class="card-body" id="cvInfo"></div>
+          </div>
+        </div>
+
+        <div class="grid12" id="ouladHead">
+          <div class="card span-12">
+            <div class="card-head">
+              <div class="card-title">公开数据集实证：英国开放大学 OULAD</div>
+              <span class="card-tag">前 8 周信息 · 同一套建模流程</span>
+            </div>
+            <div class="card-body">
+              <div class="notice-line" id="ouladMeta" style="margin:0 0 10px">—</div>
+              <div class="metrics" id="ouladSummary"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid12">
+          <div class="card span-4"><div class="card-head"><div class="card-title">公开数据预测的风险构成</div></div><div class="card-body"><div class="chart" id="chartOuladRose"></div><div class="chart-hint">花瓣圆心角均分，半径按人数平方根缩放，面积与人数成正比。</div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">两套数据的指标对照</div></div><div class="card-body"><div class="chart" id="chartOuladRadar"></div><div class="chart-hint">各指标统一折算到 0~1；预测精度按 1 减去平均分差比例换算。</div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">公开数据里哪些信息最影响预测</div></div><div class="card-body"><div class="chart" id="chartOuladImp"></div><div class="chart-hint">随机森林回归模型的特征重要性，六项特征；公开数据不含前序课成绩。</div></div></div>
+        </div>
+
+        <div class="grid12">
+          <div class="card span-12">
+            <div class="card-head"><div class="card-title">模拟数据与公开数据实证结果对照</div><span class="card-tag">同一套指标口径</span></div>
+            <div class="table-wrap"><table class="data" id="ouladCmpTable"></table></div>
+            <div class="card-body" id="ouladNote"></div>
           </div>
         </div>
       </section>
@@ -510,9 +537,9 @@
 
 <script src="static/js/static-data.js"></script>
 <script src="static/js/static-mode.js"></script>
-<script src="static/js/charts.js?v=32"></script>
+<script src="static/js/charts.js?v=34"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=33"></script>
+<script src="static/js/app.js?v=36"></script>
 <script src="static/js/interactions.js?v=27"></script>
 </body>
 </html>

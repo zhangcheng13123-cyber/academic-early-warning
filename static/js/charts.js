@@ -574,5 +574,76 @@
     }
   }
 
-  global.Charts = { riskBars, stackBar, histogram, spark, line, bars, scatter, hbar, roc, heatmap, radar, C };
+  /* ---------- 多半径饼图（南丁格尔玫瑰）：用于风险等级构成 ---------- */
+  function rose(box, data) {
+    const d = dims(box, 380, 260), w = d.w, h = d.h, s = svg(box, w, h);
+    const cx = w / 2, cy = h / 2 + 6, R = Math.min(w - 110, h - 40) * .34;
+    const total = data.reduce((a, x) => a + x.value, 0) || 1;
+    const max = Math.max.apply(null, data.map(x => x.value)) || 1;
+    const n = data.length;
+    const colOf = nm => nm.indexOf('高') >= 0 ? C.risk : nm.indexOf('中') >= 0 ? C.warn : C.ok;
+    [0.25, 0.5, 0.75, 1].forEach(f => {
+      el('circle', { cx, cy, r: R * f, fill: 'none', stroke: C.grid, 'stroke-dasharray': '3 3' }, s);
+    });
+    data.forEach((x, i) => {
+      const a0 = -Math.PI / 2 + i * 2 * Math.PI / n + 0.03;
+      const a1 = -Math.PI / 2 + (i + 1) * 2 * Math.PI / n - 0.03;
+      const r = Math.max(R * 0.10, R * Math.sqrt(x.value / max));
+      const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+      const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      const large = (a1 - a0) > Math.PI ? 1 : 0;
+      const wedge = el('path', {
+        d: `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`,
+        fill: colOf(x.name), 'fill-opacity': .9, stroke: '#fff', 'stroke-width': 1.6
+      }, s);
+      zoomable(wedge, `${cx}px ${cy}px`, 'scale(1.06)');
+      bindTip(wedge, `<b>${x.name}</b><br>${x.value} 人 · 占比 ${(x.value / total * 100).toFixed(1)}%`);
+      const am = (a0 + a1) / 2, lr = R + 26;
+      const lx = cx + lr * Math.cos(am), ly = cy + lr * Math.sin(am);
+      const anchor = Math.cos(am) > 0.3 ? 'start' : Math.cos(am) < -0.3 ? 'end' : 'middle';
+      text(s, lx, ly - 4, x.name, { size: 12.5, anchor, fill: C.ink, weight: 600 });
+      text(s, lx, ly + 12, `${(x.value / total * 100).toFixed(1)}%`, { size: 11.5, anchor, fill: READ });
+    });
+    const lbl = total >= 10000 ? (total / 10000).toFixed(1) + '万' : String(total);
+    const rIn = Math.max(23, R * .36);
+    el('circle', { cx, cy, r: rIn, fill: '#fff', stroke: C.grid }, s);
+    text(s, cx, cy - 2, lbl, { size: lbl.length > 3 ? 14.5 : 18, anchor: 'middle', fill: C.ink, weight: 600 });
+    text(s, cx, cy + 11, '名在校生', { size: 9, anchor: 'middle', fill: C.text });
+  }
+
+  /* ---------- 多序列雷达：两套数据的指标对照（0~1 归一） ---------- */
+  function multiRadar(box, cfg) {
+    const d = dims(box, 380, 260), w = d.w, h = d.h, s = svg(box, w, h);
+    const cx = w / 2, cy = h / 2 + 8, R = Math.min(w - 96, h - 58) * .36;
+    const axes = cfg.axes || [], series = cfg.series || [], n = axes.length;
+    const pt = (i, ratio) => {
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      return [cx + R * ratio * Math.cos(a), cy + R * ratio * Math.sin(a)];
+    };
+    for (let ring = 1; ring <= 4; ring++) {
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(pt(i, ring / 4).join(','));
+      el('polygon', { points: pts.join(' '), fill: ring === 4 ? C.soft : 'none', stroke: C.grid }, s);
+    }
+    for (let i = 0; i < n; i++) {
+      const p = pt(i, 1);
+      el('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: C.grid }, s);
+      const lp = pt(i, 1.26);
+      text(s, lp[0], lp[1] + 4, axes[i], { size: 12.5, anchor: 'middle', fill: C.ink });
+    }
+    series.forEach(se => {
+      const col = se.color || C.brand;
+      const pts = se.values.map((v, i) => pt(i, Math.max(.04, v)).join(',')).join(' ');
+      el('polygon', { points: pts, fill: col, 'fill-opacity': .14, stroke: col, 'stroke-width': 2 }, s);
+      se.values.forEach((v, i) => {
+        const p = pt(i, Math.max(.04, v));
+        const dot = el('circle', { cx: p[0], cy: p[1], r: 3.4, fill: '#fff', stroke: col, 'stroke-width': 2 }, s);
+        zoomable(dot, `${p[0]}px ${p[1]}px`, 'scale(1.8)');
+        bindTip(dot, `<b>${se.name}</b><br>${axes[i]}：${(v * 100).toFixed(1)}%`);
+      });
+    });
+    legend(s, 12, 20, series.map(se => ({ name: se.name, color: se.color || C.brand })));
+  }
+
+  global.Charts = { riskBars, stackBar, histogram, spark, line, bars, scatter, hbar, roc, heatmap, radar, rose, multiRadar, C };
 })(window);
