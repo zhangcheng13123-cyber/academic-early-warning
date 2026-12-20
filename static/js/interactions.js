@@ -10,11 +10,10 @@
 (function () {
   'use strict';
 
-  /* 含表格的卡片（名单页、模型对比表）与含指标小卡的卡片（模型评估页顶栏）完全静止：
-     外框不倾斜、不缩放、不跟随光斑，避免鼠标在框内移动时外框晃动；
-     指标小卡自身另有"靠近放大"的微动反馈，见下方 proximity()。 */
+  /* 含表格、指标小卡或图表的卡片完全静止：外框不倾斜、不缩放、不跟随光斑，
+     避免鼠标在框内移动时外框晃动；指标小卡与图表内部另有"靠近放大"反馈，见 proximity()。 */
   function isStatic(el) {
-    return el.classList.contains('card') && !!el.querySelector('.table-wrap, .metrics');
+    return el.classList.contains('card') && !!el.querySelector('.table-wrap, .metrics, .chart');
   }
 
   /* 触屏兼容由事件层的 pointerType === 'touch' 判定；
@@ -28,9 +27,12 @@
   var LIFT = { card: 1.008, kpi: 1.012, metric: 1.0, 'hero-stat': 1.04 };
   var NEAR_DIST = 48;   // 指标小卡靠近感应距离（像素）
   var NEAR_MAX = 0.07;  // 指标小卡靠近最多再放大 7%
+  var CHART_DIST = 70;  // 图表靠近感应距离（像素）
+  var CHART_MAX = 0.06; // 图表内部靠近最多放大 6%
   var K = 0.17; // 阻尼系数：约 6 帧收敛，手感偏稳重
 
   var states = new Map();
+  var chartStates = new Map();
   var raf = 0;
   var current = null;
 
@@ -92,6 +94,12 @@
       el.style.setProperty('--mx', s.mx.toFixed(1) + '%');
       el.style.setProperty('--my', s.my.toFixed(1) + '%');
     });
+    chartStates.forEach(function (s, el) {
+      s.z += (s.tz - s.z) * K;
+      if (Math.abs(s.tz - s.z) > 0.0006) more = true;
+      else s.z = s.tz;
+      el.style.setProperty('--cz', s.z.toFixed(4));
+    });
     raf = more ? requestAnimationFrame(step) : 0;
   }
 
@@ -104,6 +112,8 @@
 
   function relaxAll() {
     states.forEach(function (s, el) { relax(el); });
+    chartStates.forEach(function (s) { s.tz = 1; });
+    wake();
     current = null;
   }
 
@@ -121,6 +131,22 @@
       var d = Math.sqrt(dx * dx + dy * dy);
       var near = d < NEAR_DIST ? Math.pow(1 - d / NEAR_DIST, 1.6) : 0;
       stateOf(el).tz = 1 + NEAR_MAX * near;
+    }
+    /* 图表内部靠近放大：外框保持静止，仅让 .chart svg 随距离平滑放大，
+       覆盖新加入的 OULAD 玫瑰图、雷达图、条形图及原有全部图表。 */
+    var charts = document.querySelectorAll('.chart');
+    for (var j = 0; j < charts.length; j++) {
+      var ch = charts[j];
+      if (!ch.offsetParent) continue;
+      var cr = ch.getBoundingClientRect();
+      if (!cr.width || !cr.height) continue;
+      var cdx = e.clientX < cr.left ? cr.left - e.clientX : e.clientX > cr.right ? e.clientX - cr.right : 0;
+      var cdy = e.clientY < cr.top ? cr.top - e.clientY : e.clientY > cr.bottom ? e.clientY - cr.bottom : 0;
+      var cd = Math.sqrt(cdx * cdx + cdy * cdy);
+      var cnear = cd < CHART_DIST ? Math.pow(1 - cd / CHART_DIST, 1.6) : 0;
+      var cs = chartStates.get(ch);
+      if (!cs) { cs = { z: 1, tz: 1 }; chartStates.set(ch, cs); }
+      cs.tz = 1 + CHART_MAX * cnear;
     }
     wake();
   }

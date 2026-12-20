@@ -101,7 +101,13 @@ a.card-tag:hover { color: var(--brand); border-color: var(--brand); }
 .chart { width: 100%; min-height: 182px; flex: 1; display: block; }
 /* 模型评估页条目更多（特征重要性 7 行、矩阵含合计列），保留更高下限 */
 #view-model .chart { min-height: 228px; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart { overflow: hidden; }
+.chart svg {
+  display: block; width: 100%; height: 100%; overflow: visible;
+  transform: scale(var(--cz, 1));
+  transform-origin: center center;
+  will-change: transform;
+}
 .chart-hint { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
 
 .svg-tip {
@@ -273,6 +279,28 @@ table.data td.ctr { text-align: center; }
    仅作用于 #view-model，不影响其他页面已确认的排版
    ============================================================ */
 #view-model { --ink-2: #364253; --ink-3: #55637a; }
+/* 数据源切换：一套评估视图按输入数据切换，teacher 输入什么就显示什么 */
+.src-switch { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: var(--radius-in); overflow: hidden; margin-bottom: 14px; background: var(--surface-alt); }
+.src-btn { appearance: none; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: 13px; padding: 8px 18px; cursor: pointer; transition: background-color .18s, color .18s; }
+.src-btn:last-child { border-right: 0; }
+.src-btn em { font-style: normal; font-family: var(--mono); color: var(--ink-3); margin-left: 6px; font-size: 12px; }
+.src-btn:not(.active):hover:not(:disabled) { background: var(--brand-soft); color: var(--brand); }
+.src-btn.active, .src-btn.active:hover { background: var(--brand); color: #fff; }
+.src-btn.active em { color: rgba(255,255,255,.85); }
+.src-btn:disabled { opacity: .5; cursor: not-allowed; }
+#view-model .src-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+#view-model .src-bar .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+#view-model .ds-import, #view-model .ds-search { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#view-model .ds-file { font-size: 12.5px; color: var(--ink-2); min-width: 160px; }
+#view-model .ds-search .input { width: 260px; }
+#view-model .ds-list { display: grid; gap: 10px; margin-top: 12px; }
+#view-model .ds-item { border: 1px solid var(--line); border-radius: var(--radius-in); background: var(--surface-alt); padding: 12px; }
+#view-model .ds-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 90px minmax(0, 2fr); gap: 8px 10px; }
+#view-model .ds-grid .field span { font-size: 11.5px; color: var(--ink-2); }
+#view-model .ds-grid .field .input { height: 30px; font-size: 12.5px; }
+#view-model .ds-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+#view-model .ds-actions .btn { height: 28px; padding: 0 10px; font-size: 12px; }
+@media (max-width: 760px) { #view-model .ds-grid { grid-template-columns: 1fr; } }
 #view-model .page-desc { font-size: 13px; color: var(--ink-2); }
 #view-model .page-meta { font-size: 12px; color: var(--ink-2); }
 #view-model .page-meta b { font-size: 12.5px; }
@@ -290,7 +318,27 @@ table.data td.ctr { text-align: center; }
 #view-model table.data { font-size: 13.5px; }
 #view-model table.data thead th { font-size: 13px; color: #354253; padding: 11px 14px; background: #f1f4f8; }
 #view-model table.data tbody td { padding: 12px 14px; }
-#view-model #cvInfo { font-size: 13px; line-height: 1.7; color: #364253; }
+/* 按功能查看结果：只给教师能力与用途，不呈现算法选型 */
+#view-model .ability-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+@media (max-width: 1180px) { #view-model .ability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px)  { #view-model .ability-grid { grid-template-columns: 1fr; } }
+#view-model .ability-item {
+  border: 1px solid var(--line); border-radius: var(--radius-in);
+  background: var(--surface-alt); padding: 12px 13px 13px;
+  display: flex; flex-direction: column; gap: 9px;
+}
+#view-model .ability-head { display: flex; align-items: baseline; gap: 8px; }
+#view-model .ability-no { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+#view-model .ability-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+#view-model .ability-num { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.1; color: var(--ink); }
+#view-model .ability-sub { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+#view-model .ability-use {
+  font-size: 12.5px; line-height: 1.6; color: var(--ink-2);
+  border-top: 1px solid var(--line); padding-top: 9px; margin-top: auto;
+}
+#view-model .ability-use b { color: var(--ink); font-weight: 600; margin-right: 4px; }
 
 /* ============================================================
    系统日志页：放大时间、操作类型与日志正文，提升可读性
@@ -374,3 +422,54 @@ table.data td.ctr { text-align: center; }
 @media (max-width: 1100px) {
   #view-model #ouladSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ============================================================
+   账号：顶栏用户下拉 + 登录弹窗
+   ============================================================ */
+.top-user { position: relative; }
+.user-trigger {
+  display: flex; align-items: center; gap: 7px; padding: 0; border: 0;
+  background: transparent; cursor: pointer; font: inherit; text-align: left;
+}
+.user-trigger .caret { color: var(--ink-3); margin-left: 2px; transition: transform .18s var(--ease); }
+.top-user.open .user-trigger .caret { transform: rotate(180deg); }
+.user-pop {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 40;
+  width: 244px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 12px 32px rgba(13,21,38,.16);
+  padding: 6px; display: none;
+}
+.top-user.open .user-pop { display: block; animation: fadeUp .16s var(--ease) both; }
+.user-pop-head {
+  padding: 7px 9px 9px; font-size: 10.5px; color: var(--ink-3);
+  border-bottom: 1px solid var(--line); margin-bottom: 5px;
+}
+.user-pop-list { max-height: 260px; overflow: auto; }
+.user-pop-item {
+  width: 100%; display: flex; align-items: center; gap: 9px;
+  padding: 8px 9px; border: 0; border-radius: var(--radius-in);
+  background: transparent; cursor: pointer; text-align: left; font: inherit;
+}
+.user-pop-item:hover { background: var(--surface-alt); }
+.user-pop-item.active { background: var(--brand-soft); }
+.user-pop-item .mini-avatar {
+  width: 26px; height: 26px; flex: none; display: grid; place-items: center;
+  border-radius: var(--radius-in); background: var(--brand); color: #fff;
+  font-size: 11px; font-weight: 600;
+}
+.user-pop-item.active .mini-avatar { background: var(--brand-deep); }
+.user-pop-item .meta { flex: 1; min-width: 0; line-height: 1.3; }
+.user-pop-item .meta b { display: block; font-size: 12px; color: var(--ink); font-weight: 600; }
+.user-pop-item .meta span { display: block; font-size: 10px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-pop-item .tick { color: var(--brand-deep); font-size: 13px; font-weight: 700; }
+.user-pop-foot {
+  display: flex; gap: 6px; padding-top: 6px; margin-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.user-pop-foot .btn { flex: 1; height: 28px; font-size: 12px; }
+.login-tip {
+  padding: 8px 10px; margin-bottom: 12px; border-radius: var(--radius-in);
+  background: var(--brand-soft); color: var(--brand-deep);
+  font-size: 11.5px; line-height: 1.6;
+}
+#loginError.show { display: block; }

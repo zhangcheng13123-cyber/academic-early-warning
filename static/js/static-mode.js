@@ -22,6 +22,10 @@
   Object.keys(D.details || {}).forEach(function (k) { details[k] = D.details[k]; });
   var classList = ((D.classes && D.classes.data) || D.classes || []).slice();
   var logs = ((D.logs && D.logs.data) || []).slice();
+  var datasets = ((D.datasets && D.datasets.data) || []).slice();
+  var datasetMetrics = {};
+  Object.keys(D.datasetMetrics || {}).forEach(function (k) { datasetMetrics[k] = D.datasetMetrics[k]; });
+  var nextDatasetId = datasets.reduce(function (m, d) { return Math.max(m, d.id); }, 0) + 1;
   var nextId = students.reduce(function (m, s) { return Math.max(m, s.id); }, 0) + 1;
   var TOP3 = ((D.metrics && D.metrics.feature_importance) || []).slice()
     .sort(function (a, b) { return b.value - a.value; }).slice(0, 3);
@@ -48,6 +52,62 @@
     logs.unshift({ ts: nowIso(), action: action, detail: detail });
     logs = logs.slice(0, 30);
     D.logs = { data: logs.slice(0, 20) };
+  }
+
+  /* ---------- 数据集注册：静态版在浏览器内存中模拟导入、查询与修改 ---------- */
+  function unwrapMetrics(payload) {
+    return (payload && typeof payload === 'object' && payload.metrics) ? payload.metrics : payload;
+  }
+
+  function importDataset(body) {
+    var file_name = String(body.file_name || '').trim();
+    var payload;
+    try { payload = JSON.parse(body.content || ''); }
+    catch (e) { throw new Error('文件内容不是有效的 JSON'); }
+    if (!file_name) throw new Error('缺少导入文件名');
+    var metrics = unwrapMetrics(payload);
+    var required = ['regression', 'classification', 'best_regression',
+      'best_classification', 'feature_importance', 'cv_r2', 'roc_curve',
+      'confusion_matrix', 'test_scatter'];
+    for (var i = 0; i < required.length; i++) {
+      if (!metrics || !(required[i] in metrics)) throw new Error('指标文件缺少模型评估所需字段');
+    }
+    var id = nextDatasetId++;
+    var name = String(body.name || file_name.replace(/\.json$/i, '')).trim();
+    var desc = String(body.description || ('由 ' + file_name + ' 导入')).trim();
+    var row = { id: id, name: name, file_name: file_name, source: 'import',
+      n_samples: Number(metrics.n_samples || 0), description: desc,
+      created_at: nowIso(), updated_at: nowIso() };
+    datasets.push(row);
+    datasetMetrics[id] = metrics;
+    pushLog('数据集导入', file_name + ' · ' + row.n_samples + ' 条样本');
+    return { id: id, name: name, file_name: file_name };
+  }
+
+  function updateDataset(body) {
+    var id = Number(body.id || 0);
+    var row = null;
+    for (var i = 0; i < datasets.length; i++) if (datasets[i].id === id) row = datasets[i];
+    if (!row) throw new Error('数据集不存在');
+    ['name', 'file_name', 'description', 'n_samples'].forEach(function (k) {
+      if (k in body) row[k] = k === 'n_samples' ? Number(body[k]) : String(body[k]).trim();
+    });
+    if (!row.name || !row.file_name) throw new Error('名称与文件名不能为空');
+    row.updated_at = nowIso();
+    pushLog('数据集信息修改', '编号 ' + id + ' · ' + row.name);
+    return { id: id };
+  }
+
+  function deleteDataset(body) {
+    var id = Number(body.id || 0);
+    var row = null;
+    for (var i = 0; i < datasets.length; i++) if (datasets[i].id === id) row = datasets[i];
+    if (!row) throw new Error('数据集不存在');
+    if (row.source === 'sim') throw new Error('本地基准数据不可删除');
+    datasets = datasets.filter(function (d) { return d.id !== id; });
+    delete datasetMetrics[id];
+    pushLog('数据集删除', '编号 ' + id);
+    return { id: id };
   }
 
   /* ---------- 与后端 /api/export 的列顺序、四舍五入规则保持一致 ---------- */
@@ -349,6 +409,9 @@
         if (name === 'student/update') return respond(updateStudent(body));
         if (name === 'student/delete') return respond(deleteStudent(body));
         if (name === 'students/import') return respond(importCsv(body.csv || ''));
+        if (name === 'dataset/import') return respond(importDataset(body));
+        if (name === 'dataset/update') return respond(updateDataset(body));
+        if (name === 'dataset/delete') return respond(deleteDataset(body));
         if (name === 'retrain') return respond({ error: '当前为 GitHub Pages 静态演示版，不支持在线重新训练；如需体验重训练，请按 README 在本地运行 python web_server.py' }, 400);
         return respond({ error: '接口不存在', path: name }, 404);
       } catch (e) {
@@ -374,6 +437,14 @@
         return respond(D.metrics);
       case 'oulad':
         return respond(D.oulad || { error: '公开数据集实证结果暂缺' });
+      case 'datasets':
+        return respond({ data: datasets.slice() });
+      case 'dataset':
+        id = Number(q.get('id') || '0');
+        if (!datasetMetrics[id]) return respond({ error: '数据集不存在' }, 404);
+        var meta = null;
+        datasets.forEach(function (d) { if (d.id === id) meta = d; });
+        return respond(Object.assign({}, meta || {}, { metrics: datasetMetrics[id] }));
       case 'classes':
         return respond({ data: classList.slice() });
       case 'logs':

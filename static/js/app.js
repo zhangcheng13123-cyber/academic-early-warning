@@ -686,94 +686,228 @@
     } finally { btn.disabled = false; btn.textContent = '开始导入'; }
   }
 
-  /* ---------- 模型评估 ---------- */
+  /* ---------- 模型评估：数据集清单驱动，任意输入数据同一套流程 ---------- */
+  let datasets = [];
+  let activeDatasetId = null;
+  let datasetMetrics = {};
+  let simRisk = null;
+
   async function loadModel() {
     try {
-      if (!S.metrics) S.metrics = await api('/api/metrics');
-      const m = S.metrics;
-      const br = m.regression[m.best_regression], bc = m.classification[m.best_classification];
-      const pct = v => (v * 100).toFixed(1) + '%';
-      $('#modelMeta').textContent = `${m.version} · 更新于 ${m.trained_at.replace('T',' ')} · 共 ${m.n_samples} 名学生（${m.n_train} 人用于学习，${m.n_test} 人用于检验）`;
-      const metricCards = arr => arr.map(x =>
-        `<div class="metric"><div class="metric-k">${x.k}</div><div class="metric-v">${x.v}</div><div class="metric-s">${x.s}</div></div>`).join('');
-      $('#regMetrics').innerHTML = metricCards([
-        { k: '预测平均分差', v: br.MAE.toFixed(1) + ' 分', s: '越接近 0 越准' },
-        { k: '明显偏差', v: br.RMSE.toFixed(1) + ' 分', s: '大误差的量级' },
-        { k: '成绩吻合度', v: pct(br.R2), s: '越接近 100% 越好' },
-      ]);
-      $('#clfMetrics').innerHTML = metricCards([
-        { k: '整体准确率', v: pct(bc.Accuracy), s: '多数判断正确' },
-        { k: '预警可信度', v: pct(bc.Precision), s: '预警较可靠' },
-        { k: '风险发现率', v: pct(bc.Recall), s: '仍有部分漏判' },
-        { k: '综合表现', v: pct(bc.F1), s: '准确全面兼顾' },
-        { k: '风险排序能力', v: pct(bc.ROC_AUC), s: '高风险更靠前' },
-      ]);
-      $('#cvInfo').innerHTML =
-        '<div>说明：线性回归按各项因素加权估算分数，随机森林由多棵判断树综合估算，逻辑分类按概率判断是否挂科；随机森林分别用于两项任务，因此出现两次。</div>' +
-        `<div style="margin-top:4px">换不同批学生反复检验：成绩吻合度平均 ${pct(m.cv_r2.mean)}，上下波动约 ${(m.cv_r2.std * 100).toFixed(1)}%。</div>`;
-      const rows = [];
-      const name = { Ridge: '线性回归', RandomForest: '随机森林', LogisticRegression: '逻辑分类' };
-      Object.keys(m.regression).forEach(k => rows.push([name[k] || k, '预测期末成绩',
-        `平均差 ${m.regression[k].MAE.toFixed(1)} 分 · 成绩吻合度 ${pct(m.regression[k].R2)}`]));
-      Object.keys(m.classification).forEach(k => rows.push([name[k] || k, '判断是否会挂科',
-        `预警可信度 ${pct(m.classification[k].Precision)} · 风险排序能力 ${pct(m.classification[k].ROC_AUC)}`]));
-      $('#cmpTable').innerHTML = '<thead><tr><th>方法</th><th>用来做什么</th><th>效果如何</th></tr></thead><tbody>' +
-        rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</tbody>';
-
-      Charts.roc($('#chartRoc'), m.roc_curve, bc.ROC_AUC);
-      Charts.hbar($('#chartImp'), m.feature_importance.slice().sort((a,b)=>b.value-a.value));
-      Charts.heatmap($('#chartCm'), m.confusion_matrix);
-      Charts.scatter($('#chartScatter'), { points: m.test_scatter });
-
-      await renderOulad(metricCards, pct);
+      await refreshDatasets();
+      if (!datasets.length) throw new Error('尚未登记任何数据集');
+      if (!activeDatasetId || !datasets.some(d => d.id === activeDatasetId)) {
+        activeDatasetId = datasets[0].id;
+      }
+      renderDatasetTabs();
+      bindModelControls();
+      await ensureDatasetMetrics(activeDatasetId);
+      renderModelView();
     } catch (e) { errorBox($('#view-model'), e, loadModel); }
   }
 
-  /* ---------- 公开数据集实证（OULAD） ---------- */
-  async function renderOulad(metricCards, pct) {
-    let od;
-    try { od = await api('/api/oulad'); } catch (e) { od = null; }
-    if (!od || !od.dataset || !od.metrics) {
-      $('#ouladHead').style.display = 'none';
-      return;
-    }
-    const ds = od.dataset, om = od.metrics;
-    $('#ouladMeta').textContent =
-      `数据取自英国开放大学 OULAD（CC BY 4.0）；仅用开课后前 8 周（第 0～55 天）可获得的信息构造特征，` +
-      `剔除无评估成绩记录的 GGG 模块 ${ds.excluded_no_score || 0} 人后，实证样本 ${ds.students.toLocaleString()} 人。`;
-    const pctOf = v => (v * 100).toFixed(1) + '%';
-    $('#ouladSummary').innerHTML = metricCards([
-      { k: '实证样本', v: ds.students.toLocaleString() + ' 人', s: `覆盖 ${ds.modules} 门课程、${ds.presentations} 个学期` },
-      { k: '挂科或退课比例', v: pctOf(ds.fail_ratio), s: '公开数据的真实标签' },
-      { k: '观察窗口', v: '前 8 周', s: '开课后第 0～55 天' },
-      { k: '实证特征', v: '6 项', s: '公开数据不含前序课成绩' },
-    ]);
-
-    const get = key => (od.compare || []).find(x => x.name.indexOf(key) >= 0) || { sim: 0, oulad: 0 };
-    const r2 = get('R²'), mae = get('MAE'), acc = get('准确率'), f1 = get('F1'), auc = get('AUC');
-    Charts.rose($('#chartOuladRose'), (om.risk_distribution || []).map(x => ({ name: x.level, value: x.count })));
-    Charts.multiRadar($('#chartOuladRadar'), {
-      axes: ['成绩吻合度', '预测精度', '整体准确率', '综合表现', '风险排序'],
-      series: [
-        { name: '模拟数据', color: Charts.C.brand, values: [r2.sim, 1 - mae.sim / 100, acc.sim, f1.sim, auc.sim] },
-        { name: '公开数据', color: Charts.C.amber, values: [r2.oulad, 1 - mae.oulad / 100, acc.oulad, f1.oulad, auc.oulad] },
-      ],
-    });
-    Charts.hbar($('#chartOuladImp'), (om.feature_importance || []).slice().sort((a, b) => b.value - a.value));
-
-    const fmt = (name, v) => name.indexOf('MAE') >= 0 ? v.toFixed(1) + ' 分' : (v * 100).toFixed(1) + '%';
-    $('#ouladCmpTable').innerHTML =
-      '<thead><tr><th>指标</th><th class="num">本项目模拟数据（360 人）</th><th class="num">公开数据 OULAD（' + ds.students.toLocaleString() + ' 人）</th></tr></thead><tbody>' +
-      (od.compare || []).map(x => `<tr><td>${x.name}</td><td class="num">${fmt(x.name, x.sim)}</td><td class="num">${fmt(x.name, x.oulad)}</td></tr>`).join('') +
-      '</tbody>';
-    const mapText = (od.mapping || []).map(x => `${x.target}←${x.source}`).join('；');
-    $('#ouladNote').innerHTML =
-      `<div>指标口径：${mapText}。</div>` +
-      `<div style="margin-top:4px">两套数据使用相同的分层划分（75% 学习、25% 检验）、中位数填充与同一组超参数；` +
-      `公开数据的成绩吻合度、风险排序能力低于模拟数据，符合“真实教务数据噪声更大、过程指标与期末结果关联更弱”的预期，` +
-      `但在 ${(ds.vle_window_rows / 10000).toFixed(0)} 万条课程点击记录的支撑下，风险排序能力仍达到 ${pct(auc.oulad)}。</div>`;
+  async function refreshDatasets() {
+    const d = await api('/api/datasets');
+    datasets = d.data || [];
+    renderDatasetTabs();
   }
 
+  function renderDatasetTabs() {
+    $('#srcSwitch').innerHTML = datasets.map(d =>
+      `<button class="src-btn ${d.id === activeDatasetId ? 'active' : ''}" type="button" data-id="${d.id}" title="${esc(d.file_name)}">${esc(d.name)} <em>${Number(d.n_samples || 0).toLocaleString()} 人</em></button>`).join('');
+  }
+
+  async function ensureDatasetMetrics(id) {
+    if (datasetMetrics[id]) return;
+    const d = await api('/api/dataset?id=' + id);
+    datasetMetrics[id] = d.metrics;
+    const meta = datasets.find(x => x.id === id);
+    if (meta && meta.source === 'sim' && !simRisk) {
+      try { simRisk = (await api('/api/risk-distribution')).data; } catch (e) { simRisk = []; }
+    }
+  }
+
+  function bindModelControls() {
+    const tabs = $('#srcSwitch');
+    if (!tabs.dataset.bound) {
+      tabs.dataset.bound = '1';
+      tabs.addEventListener('click', async e => {
+        const btn = e.target.closest('.src-btn');
+        if (!btn) return;
+        activeDatasetId = Number(btn.dataset.id);
+        tabs.querySelectorAll('.src-btn').forEach(b => b.classList.toggle('active', b === btn));
+        try { await ensureDatasetMetrics(activeDatasetId); renderModelView(); }
+        catch (err) { toast(err.message || '数据集加载失败'); }
+      });
+    }
+    const manage = $('#dsManage');
+    if (!manage.dataset.bound) {
+      manage.dataset.bound = '1';
+      manage.onclick = openDsModal;
+      bindDsModal();
+    }
+  }
+
+  function bindDsModal() {
+    $('#dsClose').onclick = closeDsModal;
+    $('#dsMask').onclick = e => { if (e.target.id === 'dsMask') closeDsModal(); };
+    $('#dsFile').onchange = () => {
+      const f = $('#dsFile').files[0];
+      $('#dsFileInfo').textContent = f ? f.name : '尚未选择文件';
+      $('#dsImportError').classList.remove('show');
+    };
+    $('#dsImportGo').onclick = importDataset;
+    $('#dsSearch').oninput = renderDsList;
+    $('#dsRefresh').onclick = async () => {
+      try { await refreshDatasets(); renderDsList(); toast('数据集列表已刷新'); }
+      catch (e) { toast(e.message || '刷新失败'); }
+    };
+    $('#dsList').addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      const item = e.target.closest('.ds-item');
+      if (btn.dataset.act === 'save') {
+        const fields = {
+          name: item.querySelector('[data-f="name"]').value.trim(),
+          file_name: item.querySelector('[data-f="file_name"]').value.trim(),
+          n_samples: item.querySelector('[data-f="n_samples"]').value.trim(),
+          description: item.querySelector('[data-f="description"]').value.trim(),
+        };
+        if (!fields.name || !fields.file_name) { toast('名称与文件名不能为空'); return; }
+        try {
+          await postApi('/api/dataset/update', Object.assign({ id }, fields));
+          delete datasetMetrics[id];
+          await refreshDatasets(); renderDsList();
+          if (activeDatasetId === id) { await ensureDatasetMetrics(id); renderModelView(); }
+          toast('数据集信息已保存');
+        } catch (err) { toast(err.message || '保存失败'); }
+      } else if (btn.dataset.act === 'delete') {
+        if (!confirm('确认删除该数据集？')) return;
+        try {
+          await postApi('/api/dataset/delete', { id });
+          delete datasetMetrics[id];
+          await refreshDatasets(); renderDsList();
+          if (activeDatasetId === id) {
+            activeDatasetId = datasets.length ? datasets[0].id : null;
+            renderDatasetTabs();
+            if (activeDatasetId) { await ensureDatasetMetrics(activeDatasetId); renderModelView(); }
+          }
+          toast('数据集已删除');
+        } catch (err) { toast(err.message || '删除失败'); }
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && $('#dsMask').classList.contains('open')) closeDsModal();
+    });
+  }
+
+  async function openDsModal() {
+    try { await refreshDatasets(); renderDsList(); $('#dsMask').classList.add('open'); }
+    catch (e) { toast(e.message || '数据集加载失败'); }
+  }
+
+  function closeDsModal() { $('#dsMask').classList.remove('open'); }
+
+  function renderDsList() {
+    const kw = ($('#dsSearch').value || '').trim().toLowerCase();
+    const rows = datasets.filter(d => !kw ||
+      [d.name, d.file_name, d.description].join(' ').toLowerCase().includes(kw));
+    if (!rows.length) { $('#dsList').innerHTML = '<div class="form-tip">没有匹配的数据集</div>'; return; }
+    $('#dsList').innerHTML = rows.map(d => `
+      <div class="ds-item" data-id="${d.id}">
+        <div class="ds-grid">
+          <label class="field"><span>名称</span><input class="input" data-f="name" value="${esc(d.name)}"></label>
+          <label class="field"><span>文件名</span><input class="input" data-f="file_name" value="${esc(d.file_name)}"></label>
+          <label class="field"><span>样本数</span><input class="input" data-f="n_samples" type="number" min="0" value="${d.n_samples || 0}"></label>
+          <label class="field"><span>基本信息</span><input class="input" data-f="description" value="${esc(d.description || '')}"></label>
+        </div>
+        <div class="ds-actions">
+          ${d.source === 'import' ? `<button class="btn btn-danger" data-act="delete" data-id="${d.id}" type="button">删除</button>` : ''}
+          <button class="btn btn-primary" data-act="save" data-id="${d.id}" type="button">保存</button>
+        </div>
+      </div>`).join('');
+  }
+
+  async function importDataset() {
+    const err = $('#dsImportError');
+    err.classList.remove('show');
+    const file = $('#dsFile').files[0];
+    if (!file) { err.textContent = '请先选择 JSON 文件'; err.classList.add('show'); return; }
+    try {
+      const content = await file.text();
+      const res = await postApi('/api/dataset/import', {
+        file_name: file.name, content,
+        name: file.name.replace(/\.json$/i, ''),
+        description: `由 ${file.name} 导入`,
+      });
+      $('#dsFile').value = '';
+      $('#dsFileInfo').textContent = '尚未选择文件';
+      await refreshDatasets(); renderDsList();
+      activeDatasetId = res.id;
+      renderDatasetTabs();
+      await ensureDatasetMetrics(res.id);
+      renderModelView();
+      toast('数据集已导入并切换');
+    } catch (e) { err.textContent = e.message || '导入失败'; err.classList.add('show'); }
+  }
+
+  /* 同一套渲染函数：传入哪批数据，就显示哪批数据的结果 */
+  function renderModelView() {
+    const m = datasetMetrics[activeDatasetId];
+    if (!m) return;
+    const pct = v => (v * 100).toFixed(1) + '%';
+    const br = m.regression[m.best_regression], bc = m.classification[m.best_classification];
+    const metricCards = arr => arr.map(x =>
+      `<div class="metric"><div class="metric-k">${x.k}</div><div class="metric-v">${x.v}</div></div>`).join('');
+
+    $('#regMetrics').innerHTML = metricCards([
+      { k: '预测平均分差', v: br.MAE.toFixed(1) + ' 分' },
+      { k: '明显偏差', v: br.RMSE.toFixed(1) + ' 分' },
+      { k: '成绩吻合度', v: pct(br.R2) },
+    ]);
+    $('#clfMetrics').innerHTML = metricCards([
+      { k: '整体准确率', v: pct(bc.Accuracy) },
+      { k: '预警可信度', v: pct(bc.Precision) },
+      { k: '风险发现率', v: pct(bc.Recall) },
+      { k: '综合表现', v: pct(bc.F1) },
+      { k: '风险排序能力', v: pct(bc.ROC_AUC) },
+    ]);
+    const abilities = [
+      { title: '期末成绩预估', value: pct(br.R2),
+        sub: `成绩吻合度 · 平均差 ${br.MAE.toFixed(1)} 分`,
+        use: '提前看到成绩区间，对可能跟不上的学生安排辅导。' },
+      { title: '挂科风险名单', value: pct(bc.Recall),
+        sub: `风险发现率 · 预警可信度 ${pct(bc.Precision)}`,
+        use: '期末前拿到需要关注的学生名单，逐个沟通。' },
+      { title: '风险高低排序', value: pct(bc.ROC_AUC),
+        sub: '风险排序能力',
+        use: '时间有限时先看排在最前的学生，优先帮助最危险的人。' },
+      { title: '跨批复验', value: pct(m.cv_r2.mean),
+        sub: `吻合度波动 ±${(m.cv_r2.std * 100).toFixed(1)}%`,
+        use: '换一批学生再测仍有接近表现，结果可以放心用。' },
+    ];
+    $('#abilityGrid').innerHTML = abilities.map((a, i) => `
+      <div class="ability-item">
+        <div class="ability-head"><span class="ability-no">0${i + 1}</span><span class="ability-title">${a.title}</span></div>
+        <div><div class="ability-num">${a.value}</div><div class="ability-sub">${a.sub}</div></div>
+        <div class="ability-use"><b>用途</b> ${a.use}</div>
+      </div>`).join('');
+
+    Charts.roc($('#chartRoc'), m.roc_curve, bc.ROC_AUC);
+    Charts.hbar($('#chartImp'), m.feature_importance.slice().sort((a, b) => b.value - a.value));
+    Charts.heatmap($('#chartCm'), m.confusion_matrix);
+    Charts.scatter($('#chartScatter'), { points: m.test_scatter });
+
+    const meta = datasets.find(d => d.id === activeDatasetId);
+    const risk = meta && meta.source === 'sim'
+      ? (simRisk || []).map(x => ({ name: x.level, value: x.cnt }))
+      : (m.risk_distribution || []).map(x => ({ name: x.level, value: x.count }));
+    if (risk.length) Charts.rose($('#chartRiskRose'), risk);
+    else $('#chartRiskRose').innerHTML = '';
+  }
+
+  /* ---------- 日志 ---------- */
   /* ---------- 日志 ---------- */
   async function loadLogs() {
     try {

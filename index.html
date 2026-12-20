@@ -6,7 +6,7 @@
 <title>学业预警与动态评价平台</title>
 <link rel="stylesheet" href="static/css/base.css?v=20">
 <link rel="stylesheet" href="static/css/layout.css?v=23">
-<link rel="stylesheet" href="static/css/dashboard.css?v=35">
+<link rel="stylesheet" href="static/css/dashboard.css?v=41">
 <link rel="stylesheet" href="static/css/interactions.css?v=23">
 </head>
 <body>
@@ -111,9 +111,20 @@
         <span class="btn-label">重新训练</span>
       </button>
 
-      <div class="top-user">
-        <div class="avatar">教</div>
-        <div class="user-meta"><b>教学管理员</b><span>教务运行的分析视图</span></div>
+      <div class="top-user" id="topUser">
+        <button class="user-trigger" id="userTrigger" type="button" title="账号与登录">
+          <div class="avatar" id="userAvatar">教</div>
+          <div class="user-meta"><b id="userName">教学管理员</b><span id="userRole">教务运行的分析视图</span></div>
+          <svg class="icon icon-sm caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="user-pop" id="userPop">
+          <div class="user-pop-head" id="userPopHead">当前账号</div>
+          <div class="user-pop-list" id="userPopList"></div>
+          <div class="user-pop-foot">
+            <button class="btn" id="btnSwitch" type="button">切换账号</button>
+            <button class="btn" id="btnLogout" type="button">退出登录</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -313,67 +324,39 @@
       <!-- ========== 模型评估 ========== -->
       <section class="view" id="view-model">
         <div class="page-head">
-          <div>
-            <h1 class="page-title">模型评估</h1>
-            <p class="page-desc">四种方法效果对比 · 换批学生复验 · 公开数据集实证 · 关键因素</p>
-          </div>
-          <div class="page-meta">
-            <div>数据分组 <b>按成绩分层抽取</b></div>
-            <div>重复检验 <b>使用同一分组</b></div>
-          </div>
+          <div><h1 class="page-title">模型评估</h1></div>
         </div>
-        <div class="notice-line" id="modelMeta">—</div>
+        <div class="src-bar">
+          <div class="src-switch" id="srcSwitch"></div>
+          <button class="btn" id="dsManage" type="button">数据集管理</button>
+        </div>
 
         <div class="grid12">
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">期末成绩预测 · 哪种方法更准</div></div>
+            <div class="card-head"><div class="card-title">期末成绩预测</div></div>
             <div class="card-body"><div class="metrics" id="regMetrics"></div></div>
           </div>
           <div class="card span-6">
-            <div class="card-head"><div class="card-title">挂科风险判断 · 哪种方法更准</div></div>
+            <div class="card-head"><div class="card-title">挂科风险判断</div></div>
             <div class="card-body"><div class="metrics" id="clfMetrics"></div></div>
           </div>
         </div>
 
         <div class="grid12">
           <div class="card span-4"><div class="card-head"><div class="card-title">识别风险学生的效果</div></div><div class="card-body"><div class="chart" id="chartRoc"></div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">哪些信息最影响预警</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
           <div class="card span-4"><div class="card-head"><div class="card-title">判断结果与实际对照</div></div><div class="card-body"><div class="chart" id="chartCm"></div></div></div>
+          <div class="card span-4"><div class="card-head"><div class="card-title">风险构成</div></div><div class="card-body"><div class="chart" id="chartRiskRose"></div></div></div>
         </div>
 
         <div class="grid12">
+          <div class="card span-6"><div class="card-head"><div class="card-title">哪些信息最影响预警</div></div><div class="card-body"><div class="chart" id="chartImp"></div></div></div>
           <div class="card span-6"><div class="card-head"><div class="card-title">预测分与实际分对照</div></div><div class="card-body"><div class="chart" id="chartScatter"></div></div></div>
-          <div class="card span-6">
-            <div class="card-head"><div class="card-title">四种方法效果对比</div></div>
-            <div class="table-wrap"><table class="data" id="cmpTable"></table></div>
-            <div class="card-body" id="cvInfo"></div>
-          </div>
-        </div>
-
-        <div class="grid12" id="ouladHead">
-          <div class="card span-12">
-            <div class="card-head">
-              <div class="card-title">公开数据集实证：英国开放大学 OULAD</div>
-              <span class="card-tag">前 8 周信息 · 同一套建模流程</span>
-            </div>
-            <div class="card-body">
-              <div class="notice-line" id="ouladMeta" style="margin:0 0 10px">—</div>
-              <div class="metrics" id="ouladSummary"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid12">
-          <div class="card span-4"><div class="card-head"><div class="card-title">公开数据预测的风险构成</div></div><div class="card-body"><div class="chart" id="chartOuladRose"></div><div class="chart-hint">花瓣圆心角均分，半径按人数平方根缩放，面积与人数成正比。</div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">两套数据的指标对照</div></div><div class="card-body"><div class="chart" id="chartOuladRadar"></div><div class="chart-hint">各指标统一折算到 0~1；预测精度按 1 减去平均分差比例换算。</div></div></div>
-          <div class="card span-4"><div class="card-head"><div class="card-title">公开数据里哪些信息最影响预测</div></div><div class="card-body"><div class="chart" id="chartOuladImp"></div><div class="chart-hint">随机森林回归模型的特征重要性，六项特征；公开数据不含前序课成绩。</div></div></div>
         </div>
 
         <div class="grid12">
           <div class="card span-12">
-            <div class="card-head"><div class="card-title">模拟数据与公开数据实证结果对照</div><span class="card-tag">同一套指标口径</span></div>
-            <div class="table-wrap"><table class="data" id="ouladCmpTable"></table></div>
-            <div class="card-body" id="ouladNote"></div>
+            <div class="card-head"><div class="card-title">按功能看结果</div></div>
+            <div class="card-body"><div class="ability-grid" id="abilityGrid"></div></div>
           </div>
         </div>
       </section>
@@ -381,12 +364,38 @@
       <!-- ========== 日志 ========== -->
       <section class="view" id="view-logs">
         <div class="page-head">
-          <div><h1 class="page-title">系统日志</h1><p class="page-desc">数据生成 · 模型训练 · 预测入库</p></div>
+          <div><h1 class="page-title">系统日志</h1><p class="page-desc">数据生成 · 模型训练 · 预测入库 · 公开数据集实证</p></div>
         </div>
         <div class="card"><div class="card-head"><div class="card-title">最近 20 条操作</div></div><div class="card-body"><ul class="logs" id="logList"></ul></div></div>
       </section>
 
     </main>
+  </div>
+</div>
+
+<!-- 登录 -->
+<div class="modal-mask" id="loginMask">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <div class="modal-title">登录学业预警平台</div>
+      <button class="icon-btn" id="loginClose" title="关闭 (Esc)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="login-tip">演示账号：admin / teacher / dean，密码均为 123456</div>
+      <div class="form-grid">
+        <label class="field"><span>用户名</span>
+          <input class="input" id="loginUser" autocomplete="username" placeholder="请输入用户名"></label>
+        <label class="field"><span>密码</span>
+          <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="请输入密码"></label>
+      </div>
+      <div class="form-error" id="loginError"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn" id="loginCancel">取消</button>
+        <button class="btn btn-primary" id="loginOk">登录</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -532,14 +541,47 @@
   </div>
 </div>
 
+<!-- 数据集管理：导入、查询与修改 -->
+<div class="modal-mask" id="dsMask">
+  <div class="modal modal-md">
+    <div class="modal-head">
+      <div class="modal-title">数据集管理 <span class="muted" style="font-size:12px;font-weight:400">标签名称默认取导入文件名</span></div>
+      <button class="icon-btn" id="dsClose" title="关闭 (Esc)">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-section">
+        <div class="form-section-head">导入新数据集 <span>选择模型评估指标 JSON 文件，导入后自动出现在模型页标签中</span></div>
+        <div class="ds-import">
+          <label class="btn" for="dsFile" style="cursor:pointer">选择 JSON 文件</label>
+          <input type="file" id="dsFile" accept=".json,application/json" hidden>
+          <span class="ds-file" id="dsFileInfo">尚未选择文件</span>
+          <button class="btn btn-primary" id="dsImportGo" type="button">导入</button>
+        </div>
+        <div class="form-error" id="dsImportError"></div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-head">查询与修改 <span>按名称、文件名或基本信息查找；本地基准数据不可删除</span></div>
+        <div class="ds-search">
+          <input class="input" id="dsSearch" placeholder="输入名称、文件名或说明…">
+          <button class="btn" id="dsRefresh" type="button">刷新</button>
+        </div>
+        <div class="ds-list" id="dsList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="loading" id="loading"><div class="ring"></div><span id="loadingText">正在加载数据…</span></div>
 <div class="toast" id="toast"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span id="toastMsg"></span></div>
 
 <script src="static/js/static-data.js"></script>
 <script src="static/js/static-mode.js"></script>
-<script src="static/js/charts.js?v=34"></script>
+<script src="static/js/charts.js?v=36"></script>
 <script src="static/js/api.js?v=20"></script>
-<script src="static/js/app.js?v=36"></script>
-<script src="static/js/interactions.js?v=27"></script>
+<script src="static/js/app.js?v=41"></script>
+<script src="static/js/auth.js?v=1"></script>
+<script src="static/js/interactions.js?v=28"></script>
 </body>
 </html>

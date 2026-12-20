@@ -340,33 +340,38 @@
   }
   function hbar(box, data) {
     const d = dims(box, 460, 250), w = d.w, h = d.h;
-    /* 行高随条目数收缩：7 个特征时不再把最后一行挤进刻度区 */
-    const rowH = Math.max(24, Math.min(32, (h - 52) / data.length)), s = svg(box, w, h);
+    /* 行高随容器高度铺开：7 个特征均匀占据整张卡片，不再挤在顶部留大片空白。
+       条形高度取行高的一部分，并设上限避免过高时显得笨重 */
+    const topPad = 10, bottomPad = 26;
+    const rowH = (h - topPad - bottomPad) / data.length;
+    const barH = Math.max(14, Math.min(38, rowH * 0.5));
+    const s = svg(box, w, h);
     const labelW = 110, barW = w - labelW - 84;
     const max = Math.max.apply(null, data.map(x => x.value)) || 1;
     /* 刻度减为 3 个：窄卡片内不再出现数字粘连 */
     for (let i = 0; i <= 2; i++) {
       const x = labelW + barW * i / 2;
-      el('line', { x1: x, y1: 8, x2: x, y2: h - 24, stroke: C.grid, 'stroke-dasharray': '2 3' }, s);
+      el('line', { x1: x, y1: 6, x2: x, y2: h - bottomPad + 6, stroke: C.grid, 'stroke-dasharray': '2 3' }, s);
       text(s, x, h - 8, (max * i / 2).toFixed(2), { size: 11.5, anchor: 'middle', fill: READ });
     }
     data.forEach((x, i) => {
-      const y = 12 + i * rowH;
+      const y = topPad + i * rowH;
+      const cy = y + rowH / 2;
       const row = el('g', {}, s);
       /* 命中区覆盖整行，指针靠近文字或色条都能触发放大 */
       el('rect', { x: 0, y: y, width: w, height: rowH, fill: 'transparent' }, row);
-      const label = text(row, labelW - 10, y + 18, x.name, { size: 14, fill: C.ink, anchor: 'end', weight: 500 });
-      el('rect', { x: labelW, y: y + 4, width: barW, height: 18, rx: 2, fill: C.soft }, row);
+      const label = text(row, labelW - 10, cy + 5, x.name, { size: 14, fill: C.ink, anchor: 'end', weight: 500 });
+      el('rect', { x: labelW, y: cy - barH / 2, width: barW, height: barH, rx: 2, fill: C.soft }, row);
       const bw = x.value / max * barW;
       const col = mix(C.brand, C.cyan, i / Math.max(1, data.length - 1));
-      const barZoom = zoomable(el('g', {}, row), `${labelW}px ${y + 13}px`, 'scaleY(1.7)');
+      const barZoom = zoomable(el('g', {}, row), `${labelW}px ${cy}px`, 'scaleY(1.7)');
       const anim = el('g', {}, barZoom);
-      anim.style.transformOrigin = `${labelW}px ${y + 13}px`;
+      anim.style.transformOrigin = `${labelW}px ${cy}px`;
       anim.style.animation = 'growX .6s cubic-bezier(.4,0,.2,1) both';
       anim.style.animationDelay = (i * .05) + 's';
-      const r = el('rect', { x: labelW, y: y + 4, width: bw, height: 18, rx: 2, fill: col }, anim);
+      const r = el('rect', { x: labelW, y: cy - barH / 2, width: bw, height: barH, rx: 2, fill: col }, anim);
       bindTip(r, `<b>${x.name}</b><br>重要性 ${x.value.toFixed(3)}`);
-      const vtext = text(row, labelW + barW + 8, y + 18, x.value.toFixed(3), { size: 12.5, fill: C.ink, weight: 600 });
+      const vtext = text(row, labelW + barW + 8, cy + 5, x.value.toFixed(3), { size: 12.5, fill: C.ink, weight: 600 });
       bindZoom(row, [barZoom, zoomText(label, 1.08), zoomText(vtext, 1.12)]);
     });
   }
@@ -399,34 +404,43 @@
   /* ---------- 混淆矩阵 ---------- */
   function heatmap(box, matrix) {
     const d = dims(box, 380, 250), w = d.w, h = d.h;
-    const cell = Math.max(58, Math.min(84, (w - 150) / 2, (h - 66) / 2));
-    const x0 = (w - 2 * cell) / 2 + 12, y0 = (h - 2 * cell) / 2 + 14, s = svg(box, w, h);
+    /* 矩阵随容器自适应放大：左侧留给「真实」标签，右侧留给合计列，
+       去掉旧的 84px 上限，避免卡片被撑高后矩阵缩在中间一小块 */
+    const sidePad = Math.min(150, w * 0.32), topPad = Math.min(74, h * 0.16);
+    const cell = Math.max(58, Math.min((w - sidePad) / 2, (h - topPad) / 2));
+    const x0 = Math.max(58, (w - 2 * cell - sidePad * 0.45) / 2);
+    const y0 = (h - 2 * cell) / 2 + topPad * 0.5, s = svg(box, w, h);
+    const numSize = Math.max(24, Math.min(48, cell * 0.34));
+    const pctSize = Math.max(12.5, Math.min(18, cell * 0.13));
+    const labSize = Math.max(13, Math.min(18, cell * 0.14));
     let max = 0; matrix.forEach(r => r.forEach(v => { if (v > max) max = v; })); max = max || 1;
     const tot = matrix.flat().reduce((a, b) => a + b, 0) || 1;
-    text(s, x0 + cell, y0 - 16, '预测结果', { size: 13.5, anchor: 'middle', fill: C.ink, weight: 600 });
-    text(s, x0 - 12, y0 + cell, '真实', { size: 13.5, anchor: 'end', fill: C.ink, weight: 600 });
+    text(s, x0 + cell, y0 - 20, '预测结果', { size: labSize + 1, anchor: 'middle', fill: C.ink, weight: 600 });
+    text(s, x0 - 14, y0 + cell, '真实', { size: labSize + 1, anchor: 'end', fill: C.ink, weight: 600 });
     ['通过', '挂科'].forEach((l, i) => {
-      text(s, x0 + cell * i + cell / 2, y0 - 3, l, { size: 13, anchor: 'middle', fill: READ });
-      text(s, x0 - 10, y0 + cell * i + cell / 2 + 4, l, { size: 13, anchor: 'end', fill: READ });
+      text(s, x0 + cell * i + cell / 2, y0 - 6, l, { size: labSize, anchor: 'middle', fill: READ });
+      text(s, x0 - 12, y0 + cell * i + cell / 2 + 5, l, { size: labSize, anchor: 'end', fill: READ });
     });
     matrix.forEach((row, ri) => row.forEach((v, ci) => {
       const a = .12 + .72 * (v / max);
       const fill = ci === ri ? `rgba(32,107,196,${a})` : `rgba(214,57,57,${a})`;
-      const r = el('rect', { x: x0 + cell * ci, y: y0 + cell * ri, width: cell - 3, height: cell - 3,
+      const cx = x0 + cell * ci, cy = y0 + cell * ri;
+      const r = el('rect', { x: cx, y: cy, width: cell - 3, height: cell - 3,
         rx: 3, fill, stroke: '#fff', 'stroke-width': 2 }, s);
       bindTip(r, `${ri ? '真实挂科' : '真实通过'} → ${ci ? '预测挂科' : '预测通过'}：<b>${v}</b> 人`);
       const dark = v / max > .55;
-      text(s, x0 + cell * ci + cell / 2 - 1, y0 + cell * ri + cell / 2 + 2, String(v),
-        { size: 24, anchor: 'middle', fill: dark ? '#fff' : C.ink, weight: 600 });
-      text(s, x0 + cell * ci + cell / 2 - 1, y0 + cell * ri + cell / 2 + 21,
+      text(s, cx + cell / 2 - 1, cy + cell / 2 + 2, String(v),
+        { size: numSize, anchor: 'middle', fill: dark ? '#fff' : C.ink, weight: 600 });
+      text(s, cx + cell / 2 - 1, cy + cell / 2 + numSize * 0.72,
         (v / tot * 100).toFixed(1) + '%',
-        { size: 12.5, anchor: 'middle', fill: dark ? 'rgba(255,255,255,.95)' : READ });
+        { size: pctSize, anchor: 'middle', fill: dark ? 'rgba(255,255,255,.95)' : READ });
     }));
     matrix.forEach((row, ri) => {
       const sum = row.reduce((a, b) => a + b, 0);
-      text(s, x0 + cell * 2 + 14, y0 + cell * ri + cell / 2 + 4, String(sum), { size: 12.5, fill: C.ink, weight: 500 });
+      text(s, x0 + cell * 2 + 14, y0 + cell * ri + cell / 2 + 5, String(sum),
+        { size: labSize, fill: C.ink, weight: 500 });
     });
-    text(s, x0 + cell * 2 + 14, y0 - 3, '合计', { size: 12.5, fill: C.ink, weight: 500 });
+    text(s, x0 + cell * 2 + 14, y0 - 6, '合计', { size: labSize, fill: C.ink, weight: 500 });
   }
 
   /* ---------- 雷达：学生个人与班级平均双系列 ---------- */
@@ -484,13 +498,17 @@
     const d = dims(box, 520, 220), w = d.w, h = d.h, s = svg(box, w, h);
     const total = data.reduce((a, x) => a + x.value, 0) || 1;
     const colorOf = n => n.indexOf('高') >= 0 ? C.risk : n.indexOf('中') >= 0 ? C.warn : C.ok;
-    const barY = 30, barH = Math.min(58, Math.max(38, h * .24)), gap = 3;
+    /* 四周预留安全边距：靠近放大时 svg 以中心放大约 6%，若内容贴边绘制，
+       最左列人数与"占比"文字会溢出 .chart 的裁切区而被遮挡。留出边距后
+       放大仍有完整反馈，但任何一侧都不会被切掉。 */
+    const pad = Math.max(14, w * .045), iw = w - 2 * pad;
+    const barY = Math.max(30, h * .05), barH = Math.min(58, Math.max(38, h * .24)), gap = 3;
     const g = el('g', {}, s);
-    g.style.transformOrigin = `0 ${barY}px`;
+    g.style.transformOrigin = `${pad}px ${barY}px`;
     g.style.animation = 'growX .75s cubic-bezier(.4,0,.2,1) both';
-    let x = 0;
+    let x = pad;
     data.forEach(v => {
-      const wd = v.value / total * w;
+      const wd = v.value / total * iw;
       const segW = Math.max(1, wd - gap);
       const segG = el('g', {}, g);
       /* 命中区上下各扩 8 像素，指针贴近色段即可触发加粗 */
@@ -508,11 +526,11 @@
       x += wd;
     });
     // 明细：三列等宽，人数与占比分行；整块在剩余空间垂直居中，消除底部空框
-    const colW = w / data.length, detailH = 74;
+    const colW = iw / data.length, detailH = 74;
     const freeTop = barY + barH;
     const detailY = freeTop + Math.max(24, (h - freeTop - detailH) * .5);
     data.forEach((v, i) => {
-      const cx = i * colW;
+      const cx = pad + i * colW;
       el('rect', { x: cx, y: detailY - 12, width: 12, height: 12, rx: 2, fill: colorOf(v.name) }, s);
       text(s, cx + 18, detailY - 1, v.name, { size: 14, fill: C.ink, weight: 600 });
       text(s, cx, detailY + 36, String(v.value), { size: 30, fill: C.ink, weight: 600 });
